@@ -112,11 +112,26 @@ def clean(layout: dict, tv: dict) -> dict:
         idle = 5
     scenes = layout.get("scenes")
     scenes = [k for k in SCENES if k in scenes] if isinstance(scenes, list) else list(SCENES)
-    return {"apps": apps[:MAX_APPS], "scenes": scenes,
+    videos = {}
+    given = layout.get("sceneVideos")
+    for key in SCENES:
+        video = video_id(given.get(key)) if isinstance(given, dict) else ""
+        if video and video != SCENE_VIDEOS[key]:
+            videos[key] = video
+    return {"apps": apps[:MAX_APPS], "scenes": scenes, "sceneVideos": videos,
             "continueWatching": layout.get("continueWatching", True) is not False,
             "watcher": layout.get("watcher") is True,
             "art": frame and layout.get("art", True) is not False,
             "artAfterMin": idle if frame else 0, "weather": weather}
+
+
+def video_id(value) -> str:
+    """The YouTube video ID in a pasted link (or a bare ID); "" when there is none."""
+    text = str(value or "").strip()
+    if re.fullmatch(r"[A-Za-z0-9_-]{11}", text):
+        return text
+    m = re.search(r"(?:youtube\.com/(?:watch\?(?:[^#\s]*&)?v=|live/|shorts/|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])", text)
+    return m.group(1) if m else ""
 
 
 def _text(value, limit: int) -> str:
@@ -143,16 +158,21 @@ def build_config(layout: dict, tv: dict, version: str) -> dict:
     tiles = [_app_tile(a) for a in layout["apps"]]
     for start in range(0, len(tiles), PER_ROW):
         rows.append({"id": f"apps{start // PER_ROW + 1}", "tiles": tiles[start:start + PER_ROW]})
-    # Art Mode, then one tile per HDMI device that is plugged in (the TV app fills these in itself).
-    more = ([{"id": "art", "type": "art", "label": "Art Mode", "icon": "art", "color": "#2b2620"}] if layout["art"] else [])
-    more.append({"id": "inputs", "type": "inputs"})
-    rows.append({"id": "more", "tiles": more})
-    # Scenes, and Samsung's own screen (settings, sources, everything else) always one press away.
-    ambient = [{"id": "scene-" + key, "type": "scene", "scene": key, "video": SCENE_VIDEOS[key], "label": SCENES[key], "icon": key,
-                "color": {"fireplace": "#3a1c10", "rain": "#16202e", "snow": "#1c2740"}[key]} for key in layout["scenes"]]
-    ambient.append({"id": "samsung", "type": "samsung", "label": "TV menu", "icon": "gear", "color": "#1f2430",
-                    "appId": tv.get("original_home") or "com.samsung.tv.csfs"})
-    rows.append({"id": "ambient", "tiles": ambient})
+    if rows:
+        rows[0]["label"] = "Apps"
+    # One tile per HDMI device that is plugged in. The TV app fills these in itself, puts a
+    # "Continue watching" section above them when there is something to resume, and leaves
+    # out any section that turns out to be empty.
+    rows.append({"id": "inputs", "label": "Inputs", "tiles": [{"id": "inputs", "type": "inputs"}]})
+    # Backgrounds: Art Mode and the scenes. Samsung's own screen (settings, sources, everything
+    # else) sits at the end so it is always one press away.
+    videos = dict(SCENE_VIDEOS, **layout.get("sceneVideos", {}))
+    back = [{"id": "art", "type": "art", "label": "Art Mode", "icon": "art", "color": "#2b2620"}] if layout["art"] else []
+    back += [{"id": "scene-" + key, "type": "scene", "scene": key, "video": videos[key], "label": SCENES[key], "icon": key,
+              "color": {"fireplace": "#3a1c10", "rain": "#16202e", "snow": "#1c2740"}[key]} for key in layout["scenes"]]
+    back.append({"id": "samsung", "type": "samsung", "label": "TV menu", "icon": "gear", "color": "#1f2430",
+                 "appId": tv.get("original_home") or "com.samsung.tv.csfs"})
+    rows.append({"id": "backgrounds", "label": "Backgrounds", "tiles": back})
     return {
         "version": 1,
         "stamp": int(time.time()),

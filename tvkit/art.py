@@ -22,6 +22,34 @@ STARTER_CANDIDATES = (Path(__file__).parent / "collections", Path(__file__).pare
 
 _lock = threading.RLock()
 _running: dict = {}
+IN_BACKGROUND = False     # True in the windowless copy that macOS keeps running (see background.py)
+
+
+def _hosted_elsewhere() -> bool:
+    """Is the page served by the background copy of the app, not by this window?"""
+    if IN_BACKGROUND:
+        return False
+    from . import background
+    return background.wanted() and background.loaded()
+
+
+def _ask_background(shared: bool) -> dict:
+    """Hand a start (a new TV, or a sharing change) to the background copy and wait for it."""
+    import time
+
+    from . import background
+    store.write_json(store.root() / "art-settings.json", {"shared": shared})
+    before = background.state().get("at")
+    background.restart()
+    for _ in range(60):
+        time.sleep(0.5)
+        now = background.state()
+        if now and now.get("at") != before:
+            if now.get("problem"):
+                raise Problem(now["problem"])
+            if now.get("running"):
+                break
+    return status()
 
 
 def frame_tvs() -> dict:
@@ -61,13 +89,20 @@ def _can_bind(host: str, port: int) -> bool:
 
 def status() -> dict:
     with _lock:
-        from . import engine
+        from . import background, engine
         ip = engine.my_ip()
-        shared = bool(_running.get("shared"))
+        here = dict(_running)
+        hosted = _hosted_elsewhere()
+        if hosted:
+            there = background.state()
+            here = {"shared": there.get("shared"), "port80": there.get("port80")} if there.get("running") else {}
+        shared = bool(here.get("shared"))
+        _port80 = bool(here.get("port80"))
         return {
-            "running": bool(_running), "shared": shared, "frames": len(frame_tvs()), "port": PORT,
+            "background": hosted or (IN_BACKGROUND and bool(here)), "keep_running": background.wanted(),
+            "running": bool(here), "shared": shared, "frames": len(frame_tvs()), "port": PORT,
             "local_url": f"http://127.0.0.1:{PORT}/",
-            "share_url": (f"http://{brand.LOCAL_HOST}/" if _running.get("port80") else f"http://{ip}:{PORT}/") if shared and ip else None,
+            "share_url": (f"http://{brand.LOCAL_HOST}/" if _port80 else f"http://{ip}:{PORT}/") if shared and ip else None,
             "share_ip_url": f"http://{ip}:{PORT}/" if shared and ip else None,
             "inbox": str(Path.home() / "Pictures" / f"{brand.NAME} Art"),
         }
@@ -80,6 +115,8 @@ def start(shared: bool | None = None) -> dict:
             shared = bool(store.read_json(store.root() / "art-settings.json", {}).get("shared"))
         if not store.tvs():
             raise Problem("unexpected", detail="Set up a TV first.")
+        if _hosted_elsewhere():
+            return _ask_background(shared)
         stop()
         cfg = _config(shared)
         if not _can_bind(cfg["host"], PORT):

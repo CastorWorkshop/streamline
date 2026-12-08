@@ -264,6 +264,22 @@ def create_app() -> Flask:
         shared = body().get("shared")
         return jsonify(ok=True, art=art.start(None if shared is None else bool(shared)))
 
+    @app.post("/api/art/keep-running")
+    def art_keep_running():
+        """Keep the local page running after the window closes (a per-user launch agent), or stop doing so."""
+        from . import background
+        enabled = bool(body().get("enabled"))
+        if DEMO:
+            return jsonify(ok=True, art=dict(art.status(), keep_running=enabled))
+        if enabled:
+            art.stop()                       # free the port for the background copy
+            background.set_enabled(True)
+        else:
+            background.set_enabled(False)
+        if store.tvs():
+            return jsonify(ok=True, art=art.start())
+        return jsonify(ok=True, art=art.status())
+
     @app.post("/api/open-url")
     def open_url():
         """Open a link in the person's browser. Only our own site, our repo and the art page."""

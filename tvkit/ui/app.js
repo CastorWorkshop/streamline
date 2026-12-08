@@ -635,9 +635,16 @@
         api("art/start", { shared: box.checked }).then(function (d) { S.art = d.art; draw(); }, fail(slot, draw));
       });
       slot.appendChild(h("label", { class: "check" }, box, h("span", null, h("b", null, "Let phones and other computers at home use it too"), h("br"),
-        h("span", { class: "muted small" }, a.shared && a.share_url ? "On now. From any device on your Wi-Fi, open " + a.share_url + (frame ? " for art, or " + a.share_url + "home to change the home screen," : "") + " while " + NAME + " is running on this Mac. " +
+        h("span", { class: "muted small" }, a.shared && a.share_url ? "On now. From any device on your Wi-Fi, open " + a.share_url + (frame ? " for art, or " + a.share_url + "home to change the home screen," : "") + (a.keep_running ? " whenever this Mac is on and awake. " : " while " + NAME + " is open on this Mac. ") +
           "The browser will say “not secure”: the page never leaves your home network, and browsers cannot issue a certificate for a home address."
           : "Off. Turn it on to reach the page at http://" + B.local_host + "/ from any device on your Wi-Fi."))));
+      var keep = h("input", { type: "checkbox" }); keep.checked = a.keep_running !== false;
+      keep.addEventListener("change", function () {
+        api("art/keep-running", { enabled: keep.checked }).then(function (d) { S.art = d.art; draw(); }, fail(slot, draw));
+      });
+      slot.appendChild(h("label", { class: "check" }, keep, h("span", null, h("b", null, "Keep it running when " + NAME + " is closed"), h("br"),
+        h("span", { class: "muted small" }, keep.checked ? "On. The page starts with your Mac and stays in the background, so it works without opening " + NAME + ". Nothing appears in the Dock."
+          : "Off. The page only works while this window is open."))));
     }
     draw();
     return h("div", { class: "card" }, h("h3", null, frame ? "Art for your Frame" : "Change the home screen from your phone"), slot);

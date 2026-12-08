@@ -93,6 +93,7 @@
     rows = buildRows().map(function (row) {
       var div = document.createElement("div");
       div.className = "row";
+      if (row.label) { var lab = document.createElement("div"); lab.className = "row-label fh-label"; lab.textContent = row.label; div.appendChild(lab); }
       var items = row.tiles.map(function (t) { var el = tileEl(t); div.appendChild(el); return { tile: t, el: el }; });
       grid.appendChild(div);
       rowEls.push(div);
@@ -119,10 +120,10 @@
     config.rows.forEach(function (row) {
       var tiles = [];
       row.tiles.forEach(function (t) { if (t.type === "inputs") tiles = tiles.concat(inputTiles(t)); else tiles.push(t); });
-      for (var i = 0; i < tiles.length; i += PER_ROW) out.push({ id: row.id, tiles: tiles.slice(i, i + PER_ROW) });
+      for (var i = 0; i < tiles.length; i += PER_ROW) out.push({ id: row.id, label: i ? "" : row.label, tiles: tiles.slice(i, i + PER_ROW) });
       if (tiles.length && /^apps/.test(row.id || "")) lastApps = out.length - 1;
     });
-    if (continueItems.length) out.splice(lastApps + 1, 0, { id: "continue", tiles: continueItems.slice(0, PER_ROW) });
+    if (continueItems.length) out.splice(lastApps + 1, 0, { id: "continue", label: "Continue watching", tiles: continueItems.slice(0, PER_ROW) });
     return out;
   }
 

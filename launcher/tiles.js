@@ -38,7 +38,7 @@ window.FRAME_HOME_DEFAULTS = {
   },
   {
    "url": "bg/webb-weic2622c.jpg",
-   "title": "Cat’s Head Nebula",
+   "title": "Cat\u2019s Head Nebula",
    "credit": "ESA/Webb, NASA & CSA"
   }
  ],
@@ -46,6 +46,7 @@ window.FRAME_HOME_DEFAULTS = {
  "backgroundDim": 0.3,
  "artAfterMin": 5,
  "continueWatching": true,
+ "watcher": false,
  "weather": false,
  "font": "fraunces",
  "labelFont": "figtree",
@@ -113,7 +114,8 @@ window.FRAME_HOME_DEFAULTS = {
      "fallback": "logos/appletv.svg",
      "color": "#161616"
     }
-   ]
+   ],
+   "label": "Apps"
   },
   {
    "id": "apps2",
@@ -133,7 +135,18 @@ window.FRAME_HOME_DEFAULTS = {
    ]
   },
   {
-   "id": "more",
+   "id": "inputs",
+   "label": "Inputs",
+   "tiles": [
+    {
+     "id": "inputs",
+     "type": "inputs"
+    }
+   ]
+  },
+  {
+   "id": "backgrounds",
+   "label": "Backgrounds",
    "tiles": [
     {
      "id": "art",
@@ -142,15 +155,6 @@ window.FRAME_HOME_DEFAULTS = {
      "icon": "art",
      "color": "#2b2620"
     },
-    {
-     "id": "inputs",
-     "type": "inputs"
-    }
-   ]
-  },
-  {
-   "id": "ambient",
-   "tiles": [
     {
      "id": "scene-fireplace",
      "type": "scene",

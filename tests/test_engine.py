@@ -198,3 +198,28 @@ def test_report_has_no_private_details(tv, tmp_path, home):
     for secret in (TV_ID, str(Path.home()), "SECRET123", "aa:bb:cc:dd:ee:ff", "person@example.com", "PRIVATEKEY"):
         assert secret not in text, secret
     assert "QN55LS03B" in text and brand.NAME in text
+
+
+def test_background_agent_plist_and_switch(tmp_path, monkeypatch):
+    """Opening the app installs a per-user launch agent; switching it off removes it."""
+    import plistlib
+
+    from tvkit import background
+    calls, loaded = [], {"on": False}
+
+    def fake(*args):
+        calls.append(args)
+        if args[0] == "print":
+            return type("R", (), {"returncode": 0 if loaded["on"] else 1, "stderr": "", "stdout": ""})()
+        loaded["on"] = args[0] in ("bootstrap", "kickstart")
+        return type("R", (), {"returncode": 0, "stderr": "", "stdout": ""})()
+
+    monkeypatch.setattr(background, "_launchctl", fake)
+    monkeypatch.setattr(background, "plist_path", lambda: tmp_path / "agent.plist")
+    assert background.ensure() is True and loaded["on"]
+    saved = plistlib.loads((tmp_path / "agent.plist").read_bytes())
+    assert saved["ProgramArguments"][-1] == "--background" and saved["RunAtLoad"] is True
+    calls.clear()
+    assert background.ensure() is True and not any(c[0] in ("bootstrap", "bootout") for c in calls)   # nothing to redo
+    assert background.set_enabled(False) is False and not loaded["on"] and not (tmp_path / "agent.plist").exists()
+    assert background.ensure() is False                                                               # stays off

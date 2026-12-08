@@ -39,7 +39,7 @@ footer { color:var(--soft); font-size:14px; margin-top:26px; }
 <div id="out" aria-live="polite"></div>
 <footer>
 <p><b>Why does my browser say “not secure”?</b> This page comes from the Mac in your home and never leaves your home network. Browsers show that label for any home address, because certificates are only issued for public websites. Nothing typed here goes to the internet.</p>
-<p>This page works while __NAME__ is open on the Mac. <a href="__HELP__">Help</a></p>
+<p>This page is served by __NAME__ on the Mac, and works whenever that Mac is on and awake. <a href="__HELP__">Help</a></p>
 </footer>
 </main>
 <script>
@@ -102,18 +102,32 @@ footer { color:var(--soft); font-size:14px; margin-top:26px; }
       var box = h("input", { type: "checkbox" }); box.checked = get(); box.addEventListener("change", function () { set(box.checked); });
       return h("label", null, box, h("span", null, label));
     }
-    var scenes = [["fireplace", "Fireplace scene"], ["rain", "Rainy window scene"], ["snow", "Snowy window scene"]];
-    out.appendChild(h("div", { class: "card" }, h("h2", null, "Extras"),
-      toggle("Continue watching row", function () { return L.continueWatching; }, function (v) { L.continueWatching = v; }),
-      scenes.map(function (s) { return toggle(s[1], function () { return L.scenes.indexOf(s[0]) >= 0; },
-        function (v) { L.scenes = scenes.map(function (x) { return x[0]; }).filter(function (k) { return k === s[0] ? v : L.scenes.indexOf(k) >= 0; }); }); }),
+    var scenes = [["fireplace", "Fireplace"], ["rain", "Rainy window"], ["snow", "Snowy window"]];
+    L.sceneVideos = L.sceneVideos || {};
+    out.appendChild(h("div", { class: "card" }, h("h2", null, "Continue watching"),
+      toggle("Show the shows and movies I was watching", function () { return L.continueWatching; }, function (v) { L.continueWatching = v; }),
+      h("p", { class: "muted small" }, "Only appears when an app has something to resume. YouTube is left out.")));
+    out.appendChild(h("div", { class: "card" }, h("h2", null, "Backgrounds"),
+      h("p", { class: "muted small" }, "Each one opens a video in the TV\u2019s YouTube app. To use a different video, paste its YouTube link. Leave the box empty for the standard one."),
       S.frame ? toggle("Art Mode tile, and return to art when idle", function () { return L.art; }, function (v) { L.art = v; L.artAfterMin = v ? 5 : 0; }) : null,
+      scenes.map(function (s) {
+        var link = h("input", { type: "url", inputmode: "url", placeholder: "YouTube link (optional)", "aria-label": "YouTube link for " + s[1],
+          style: "width:100%;margin:4px 0 12px;padding:10px;font:inherit;box-sizing:border-box" });
+        link.value = L.sceneVideos[s[0]] ? "https://youtu.be/" + L.sceneVideos[s[0]] : "";
+        link.addEventListener("input", function () { L.sceneVideos[s[0]] = link.value.trim(); });
+        return h("div", null, toggle(s[1], function () { return L.scenes.indexOf(s[0]) >= 0; },
+          function (v) { L.scenes = scenes.map(function (x) { return x[0]; }).filter(function (k) { return k === s[0] ? v : L.scenes.indexOf(k) >= 0; }); }), link);
+      }),
       h("p", { class: "muted small" }, "Weather is set in __NAME__ on the Mac.")));
     out.appendChild(h("button", { class: "btn", onclick: save }, "Send to TV"));
   }
   function move(i, by) { var a = S.layout.apps.splice(i, 1)[0]; S.layout.apps.splice(i + by, 0, a); draw(); }
   function save() {
     if (!S.layout.apps.length) return alert("Add at least one app first.");
+    var links = S.layout.sceneVideos || {}, bad = Object.keys(links).filter(function (k) {
+      return links[k] && !/^[A-Za-z0-9_-]{11}$/.test(links[k]) && !/(youtube\.com\/(watch\?([^#\s]*&)?v=|live\/|shorts\/|embed\/)|youtu\.be\/)[A-Za-z0-9_-]{11}/.test(links[k]);
+    });
+    if (bad.length) return alert("One of the background links is not a YouTube video link. It should look like https://www.youtube.com/watch?v=… or https://youtu.be/…");
     out.textContent = ""; var line = h("p", null, "Starting…"); out.appendChild(h("div", { class: "card" }, h("h2", null, "Sending to the TV"), line, h("p", { class: "muted small" }, "This takes about a minute. Keep the TV on.")));
     call("save", { tv: S.tv, layout: S.layout }).then(function (d) {
       (function poll() {
