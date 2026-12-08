@@ -155,6 +155,7 @@ window.FRAME_HOME_DEFAULTS = {
      "id": "scene-fireplace",
      "type": "scene",
      "scene": "fireplace",
+     "video": "L_LUpnjgPso",
      "label": "Fireplace",
      "icon": "fireplace",
      "color": "#3a1c10"
@@ -163,6 +164,7 @@ window.FRAME_HOME_DEFAULTS = {
      "id": "scene-rain",
      "type": "scene",
      "scene": "rain",
+     "video": "mPZkdNFkNps",
      "label": "Rainy window",
      "icon": "rain",
      "color": "#16202e"
@@ -171,6 +173,7 @@ window.FRAME_HOME_DEFAULTS = {
      "id": "scene-snow",
      "type": "scene",
      "scene": "snow",
+     "video": "rJeM7ETd1bw",
      "label": "Snowy window",
      "icon": "snow",
      "color": "#1c2740"

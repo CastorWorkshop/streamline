@@ -13,6 +13,13 @@ from . import brand
 
 MAX_APPS = 10
 SCENES = {"fireplace": "Fireplace", "rain": "Rainy window", "snow": "Snowy window"}
+# Each scene tile opens one long ambience video in the TV's YouTube app. These are other
+# people's videos, chosen for being long and calm; swap an ID to change one.
+SCENE_VIDEOS = {
+    "fireplace": "L_LUpnjgPso",   # "Fireplace Ambience", Fireplace Atmosphere
+    "rain": "mPZkdNFkNps",        # "Rain Sound On Window with Thunder Sounds", Relaxing Ambience ASMR
+    "snow": "rJeM7ETd1bw",        # "4K 10 hours - Snowing Outside Window", Relaxation Windows 4K Nature
+}
 PER_ROW = 5
 
 # Apps we have a logo and a tile colour for. Matched on the name the TV reports.
@@ -141,7 +148,7 @@ def build_config(layout: dict, tv: dict, version: str) -> dict:
     more.append({"id": "inputs", "type": "inputs"})
     rows.append({"id": "more", "tiles": more})
     # Scenes, and Samsung's own screen (settings, sources, everything else) always one press away.
-    ambient = [{"id": "scene-" + key, "type": "scene", "scene": key, "label": SCENES[key], "icon": key,
+    ambient = [{"id": "scene-" + key, "type": "scene", "scene": key, "video": SCENE_VIDEOS[key], "label": SCENES[key], "icon": key,
                 "color": {"fireplace": "#3a1c10", "rain": "#16202e", "snow": "#1c2740"}[key]} for key in layout["scenes"]]
     ambient.append({"id": "samsung", "type": "samsung", "label": "TV menu", "icon": "gear", "color": "#1f2430",
                     "appId": tv.get("original_home") or "com.samsung.tv.csfs"})

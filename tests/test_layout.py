@@ -39,6 +39,7 @@ def test_build_config_rows():
     assert rows["apps1"][0]["storeId"] == "11101200001"
     assert [t["type"] for t in rows["more"]] == ["art", "inputs"]
     assert [t["type"] for t in rows["ambient"]] == ["scene", "scene", "scene", "samsung"]
+    assert all(t["video"] for t in rows["ambient"] if t["type"] == "scene")
     assert config["appVersion"] == "0.1.3" and config["configUrl"] == "" and config["watcher"] is False
     plain = L.build_config(L.clean({"apps": chosen["apps"], "scenes": []}, {"frame": False}), {"frame": False}, "1")
     assert [t["type"] for r in plain["rows"] if r["id"] == "more" for t in r["tiles"]] == ["inputs"]

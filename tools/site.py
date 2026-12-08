@@ -113,7 +113,7 @@ def landing():
   <div class="card"><h3>The Home button opens it</h3><p>On most 2022 to 2024 TVs, the remote's Home button and switching the TV on both go straight to it.</p></div>
   <div class="card"><h3>Continue watching</h3><p>Pick up where you left off, in apps that share it. One press goes straight to the episode.</p></div>
   <div class="card"><h3>Inputs that exist</h3><p>HDMI tiles appear when something is plugged in and go away when it is not.</p></div>
-  <div class="card"><h3>Scenes</h3><p>A fireplace, a rainy window or a snowy one, for when nothing needs to be on.</p></div>
+  <div class="card"><h3>Scenes</h3><p>A fireplace, a rainy window or a snowy one. Each tile opens a long, calm video in the TV&rsquo;s own YouTube app.</p></div>
   <div class="card"><h3>Art for The Frame</h3><p>Put your own pictures on a Frame from any phone at home, at <b>tv.local</b>. Comes with a starter set of classic paintings.</p></div>
 </div>
 

@@ -272,13 +272,15 @@
   // follow AeroTizen (MIT). Records are kept in memory only.
   var CW_ENDPOINT = "http://localhost:9013/?module=EBHelper&func=GetItems";
   var CW_META = "http://samsung.com/tv/metadata/";
-  var continueItems = [], cwSeq = 0, cwRun = 0;
+  var continueItems = [], cwSeq = 0, cwRun = 0, cwRetries = [];
   function cwSources() {
     if (config.continueWatching === false || !tizen || !tizen.application) return [];
     var out = [];
     config.rows.forEach(function (row) { row.tiles.forEach(function (t) {
       if (t.type !== "app" || !t.storeId) return;
       var appId = resolvedId[t.id] || t.appId, ok = false;
+      // The row is for shows and movies. YouTube fills it with clips, so it is left out.
+      if (/TizenYouTube/i.test(appId) || /^youtube( music| kids)?$/i.test(String(t.label || "").trim())) return;
       try {
         (tizen.application.getAppMetaData(appId) || []).forEach(function (m) {
           if ((m.key === CW_META + "app_support_continue_watching" && m.value === "true") ||
@@ -366,97 +368,34 @@
   }
 
   // ---------- scenes: fireplace, rainy window, snowy window ----------
-  // Drawn in code on a small canvas that the TV scales up, so they cost no download and
-  // very little processor. Any key closes one.
-  var sceneOn = null, sceneRaf = 0;
+  // Each scene tile opens one long ambience video in the TV's own YouTube app (t.video is the
+  // video's ID). Nothing is drawn or streamed by this home screen. If YouTube cannot take the
+  // link, the app is opened on its own; if YouTube is not installed, the tile says so.
   var SCENE_ICONS = {
     fireplace: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.5 3-2.5 4.5-2.5 7.5 0 1 .5 2 1.5 2.5-.2-1.5.6-2.6 1.5-3.2.2 1.7 2 2.4 2 4.700a3.5 3.5 0 0 1-7 0"/><path d="M12 3c3.5 2.5 5.5 5.5 5.5 9a5.5 5.5 0 0 1-11 0c0-1.5.5-2.8 1.2-3.8"/><path d="M4 21h16"/></svg>',
     rain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3.5" y="3" width="17" height="18" rx="1.5"/><path d="M12 3v18M3.5 12h17M7 6.500l-.8 2M16.5 6.500l-.8 2M8 15l-.8 2M17 15.500l-.8 2"/></svg>',
     snow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3.5" y="3" width="17" height="18" rx="1.5"/><path d="M12 3v18M3.5 12h17"/><path d="M7.5 7h.01M16 6.500h.01M8 16h.01M16.5 16.500h.01M6.5 9.500h.01M17.5 9h.01" stroke-width="2.4"/></svg>'
   };
   ICONS.fireplace = SCENE_ICONS.fireplace; ICONS.rain = SCENE_ICONS.rain; ICONS.snow = SCENE_ICONS.snow;
-  function openScene(kind) {
-    var host = $("scene"), cv = $("scenecanvas");
-    if (!host || !cv || !cv.getContext) return toast("This TV cannot show scenes");
-    closeScene();
-    sceneOn = kind;
-    host.className = "on " + kind;
-    clearTimeout(idleTimer);
-    var draw = kind === "fireplace" ? fireScene(cv) : fallScene(cv, kind === "snow");
-    var last = 0;
-    var loop = function (now) {
-      if (!sceneOn) return;
-      sceneRaf = requestAnimationFrame(loop);
-      if (now - last < 40) return;   // about 24 frames a second is plenty
-      last = now;
-      draw(now);
-    };
-    sceneRaf = requestAnimationFrame(loop);
+  var YOUTUBE_ID = "9Ur5IzDKqV.TizenYouTube";
+  function youtubeId() {
+    var found = null;
+    if (installed) Object.keys(installed).some(function (id) {
+      if (/^youtube$/i.test(String(installed[id]).trim()) || /TizenYouTube$/.test(id)) { found = id; return true; }
+      return false;
+    });
+    return found || YOUTUBE_ID;
   }
-  function closeScene() {
-    if (!sceneOn) return false;
-    sceneOn = null;
-    cancelAnimationFrame(sceneRaf);
-    $("scene").className = "";
-    armIdle();
-    return true;
-  }
-  // Fire: the classic "heat rises and cools" grid, coloured through a flame palette.
-  function fireScene(cv) {
-    var W = 96, H = 54;
-    cv.width = W; cv.height = H;
-    var ctx = cv.getContext("2d"), image = ctx.createImageData(W, H), heat = new Uint8Array(W * (H + 2)), pal = [];
-    for (var i = 0; i < 256; i++) {
-      var r = Math.min(255, i * 3), g = i < 85 ? 0 : Math.min(255, (i - 85) * 2.2), b = i < 190 ? 0 : (i - 190) * 3.4;
-      pal.push([r, g | 0, b | 0]);
-    }
-    return function () {
-      var x, y, base = W * (H + 1);
-      for (x = 0; x < W; x++) {
-        var edge = Math.min(x, W - 1 - x) / (W * 0.22);   // cooler toward the sides: a hearth, not a wall of fire
-        heat[base + x] = Math.random() < 0.62 ? Math.min(255, 150 + Math.random() * 105) * Math.min(1, edge) : 0;
-      }
-      for (y = 0; y <= H; y++) {
-        for (x = 0; x < W; x++) {
-          var below = (y + 1) * W + x;
-          var v = (heat[below] + heat[below - (x ? 1 : 0)] + heat[below + (x < W - 1 ? 1 : 0)] + heat[Math.min(base + x, below + W)]) / 4.09;
-          heat[y * W + x] = v > 1.4 ? v - 1.4 * Math.random() : 0;
-        }
-      }
-      var d = image.data;
-      for (i = 0; i < W * H; i++) { var c = pal[heat[i]]; d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; }
-      ctx.putImageData(image, 0, 0);
-    };
-  }
-  // Rain and snow: things falling past a window at night.
-  function fallScene(cv, snow) {
-    var W = 640, H = 360;
-    cv.width = W; cv.height = H;
-    var ctx = cv.getContext("2d"), bits = [], n = snow ? 150 : 110;
-    var fresh = function (top) {
-      var depth = 0.35 + Math.random() * 0.65;
-      return { x: Math.random() * W, y: top ? -10 : Math.random() * H, z: depth,
-        v: snow ? 0.5 + depth * 1.3 : 7 + depth * 9, sway: Math.random() * 6.3, len: 6 + depth * 14 };
-    };
-    for (var i = 0; i < n; i++) bits.push(fresh(false));
-    return function (now) {
-      ctx.clearRect(0, 0, W, H);
-      for (var j = 0; j < bits.length; j++) {
-        var b = bits[j];
-        b.y += b.v;
-        if (snow) {
-          b.x += Math.sin(now / 1400 + b.sway) * 0.35;
-          ctx.fillStyle = "rgba(255,255,255," + (0.35 + b.z * 0.6) + ")";
-          ctx.beginPath(); ctx.arc(b.x, b.y, 0.8 + b.z * 1.9, 0, 6.3); ctx.fill();
-        } else {
-          b.x -= 1.2;
-          ctx.strokeStyle = "rgba(200,220,255," + (0.12 + b.z * 0.3) + ")";
-          ctx.lineWidth = 0.6 + b.z * 0.8;
-          ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + 2, b.y - b.len); ctx.stroke();
-        }
-        if (b.y > H + 20 || b.x < -10) bits[j] = fresh(true);
-      }
-    };
+  function openScene(t, ok, fail) {
+    var id = youtubeId();
+    var missing = function () { clearBusy(); toast("Install YouTube on the TV to use " + (t.label || "this scene")); if (fail) fail(); };
+    var plain = function () { launchApp(id, ok, missing); };
+    if (!/^[A-Za-z0-9_-]{6,20}$/.test(String(t.video || ""))) return plain();
+    try {
+      var data = [new tizen.ApplicationControlData("PAYLOAD", [JSON.stringify({ values: "v=" + t.video })])];
+      var control = new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/view", null, null, null, data);
+      tizen.application.launchAppControl(control, id, ok, plain);
+    } catch (e) { plain(); }
   }
 
   // ---------- toast ----------
@@ -520,7 +459,7 @@
       case "samsung": return launchApp(t.appId || "com.samsung.tv.csfs", ok, fail);
       case "hdmi": return openHdmi(t, ok, fail);
       case "art": return artMode(ok, fail);
-      case "scene": clearBusy(); return openScene(t.scene);
+      case "scene": return openScene(t, ok, fail);
       case "continue": watch(t.appId); return openContinue(t, ok, fail);
       default: fail("unknown tile type");
     }
@@ -594,6 +533,9 @@
         list.forEach(function (a) { installed[a.id] = a.name; });
         markMissing();
         refreshContinue();
+        // An app's list is often empty for the first moments after the TV wakes: look again a few times.
+        cwRetries.forEach(clearTimeout);
+        cwRetries = [4000, 15000, 45000].map(function (ms) { return setTimeout(function () { if (!document.hidden) refreshContinue(); }, ms); });
         if (done) done(list);
       }, function () { if (done) done(); });
     } catch (e) { if (done) done(); }
@@ -744,7 +686,7 @@
     clearTimeout(idleTimer);
     var min = typeof config.artAfterMin === "number" ? config.artAfterMin : 5;
     if (min > 0 && !document.hidden && !window.FRAME_HOME_PREVIEW) idleTimer = setTimeout(function () {
-      if (!document.hidden && !embedded && !sceneOn) { perf("idle-art", 0); artMode(function () {}, function () {}); }
+      if (!document.hidden && !embedded) { perf("idle-art", 0); artMode(function () {}, function () {}); }
     }, min * 60000);
   }
   document.addEventListener("keydown", function (e) {
@@ -752,7 +694,6 @@
     if (trace && trace.events.length < 40) trace.events.push(["key" + e.keyCode, Date.now() - trace.t0]);
     if (returnAt) { perf("first-key-after-return", Date.now() - returnAt); returnAt = 0; }
     if (bootAt) { perf("first-key-after-boot", Date.now() - bootAt); bootAt = 0; }
-    if (sceneOn) { closeScene(); e.preventDefault(); return; }
     if (embedded) {
       if (e.keyCode === KEY.BACK || e.keyCode === KEY.ESC || e.keyCode === KEY.ENTER) { closeEmbed(); e.preventDefault(); }
       return;
@@ -778,7 +719,6 @@
   // Pointer/touch (phone preview, or a remote with a pointer): tap = focus + open.
   document.addEventListener("click", function (e) {
     var el = e.target.closest && e.target.closest(".tile");
-    if (sceneOn) { closeScene(); return; }
     if (!el || embedded) return;
     [-1].concat(rows.map(function (_, i) { return i; })).forEach(function (ri) {
       rowAt(ri).forEach(function (it, ci) { if (it.el === el) pos = { r: ri, c: ci }; });
@@ -814,7 +754,6 @@
     if (config.backgroundRotate === "daily") setTimeout(applyBackground, 1500);   // no-op unless the day changed
     clearBusy();
     closeEmbed();
-    closeScene();
     if (pos.r === -1) { pos = { r: 0, c: 0 }; paintFocus(); }
     tick();
     armIdle();

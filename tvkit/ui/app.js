@@ -338,7 +338,7 @@
         });
         if (!others.childNodes.length) others.appendChild(h("span", { class: "muted small" }, "Every app on the TV is already on your home screen."));
         count.textContent = layout.apps.length + " of " + max;
-        placeNow.textContent = layout.weather ? "Showing weather for " + layout.weather.place + "." : "No weather on the home screen.";
+        placeNow.textContent = layout.weather ? "Showing weather for " + layout.weather.place + "." : "No weather on the home screen yet. Type your city below to add it.";
       }
       function move(i, by) { var a = layout.apps.splice(i, 1)[0]; layout.apps.splice(i + by, 0, a); changed(); }
       var pending;
@@ -376,10 +376,10 @@
             h("p", { class: "small muted" }, "Add from what is installed on the TV:"), others,
             h("p", { class: "small muted", style: "margin-top:12px" }, "Missing an app? Install it from the Apps screen on the TV first, then come back to this step.")),
           h("div", { class: "card" }, h("h3", null, "Extras"),
-            toggle("Continue watching", "A row with what you were last watching, in apps that share it. Picking one goes straight to it.",
+            toggle("Continue watching", "A row with the shows and movies you were last watching, from apps that share them with the TV. Picking one goes straight to it. YouTube is left out.",
               function () { return layout.continueWatching; }, function (v) { layout.continueWatching = v; }),
             SCENES.map(function (s) {
-              return toggle(s[1] + " scene", null, function () { return layout.scenes.indexOf(s[0]) >= 0; },
+              return toggle(s[1] + " scene", "Opens a long, calm video in the TV\u2019s YouTube app.", function () { return layout.scenes.indexOf(s[0]) >= 0; },
                 function (v) { layout.scenes = SCENES.map(function (x) { return x[0]; }).filter(function (k) { return k === s[0] ? v : layout.scenes.indexOf(k) >= 0; }); });
             }),
             tv.frame ? toggle("Art Mode tile, and return to art when idle", "After 5 minutes on the home screen with nothing pressed, the TV goes back to your art.",
