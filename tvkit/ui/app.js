@@ -710,7 +710,8 @@
   document.getElementById("top-report").addEventListener("click", saveReport);
   document.getElementById("top-help").addEventListener("click", function () { openUrl(B.help); });
   refresh().then(function () {
-    show(S.tvs.length === 1 ? "tv0" : "home");
+    if (location.hash === "#choose" && S.tvs.length) { S.tv = S.tvs[0]; show("choose"); }   // for screenshots
+    else show(S.tvs.length === 1 ? "tv0" : "home");
     api("app-update", null, "GET").then(function (d) {
       if (!d.update.available) return;
       var banner = document.getElementById("banner");

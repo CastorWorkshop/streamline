@@ -31,6 +31,7 @@ button { font: inherit; }
 .btn:disabled { opacity: .45; cursor: default; }
 .link { background: none; border: 0; padding: 0; color: var(--alder); text-decoration: underline; cursor: pointer; font-size: inherit; }
 :focus-visible { outline: 3px solid var(--ember); outline-offset: 2px; }
+main:focus-visible { outline: none; }
 .steps-bar { display: flex; gap: 6px; margin: 0 0 26px; padding: 0; list-style: none; font-size: 14px; color: var(--soft); flex-wrap: wrap; }
 .steps-bar li { padding: 4px 11px; border-radius: 99px; border: 1px solid var(--line); }
 .steps-bar li.now { background: var(--mud); color: var(--paper); border-color: var(--mud); }
