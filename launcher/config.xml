@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://castorworkshop.com/framehome" version="0.4.4" viewmodes="maximized">
+  <name>Frame Home</name>
+  <icon src="icon.png"/>
+  <content src="index.html"/>
+  <!-- Relaunching (e.g. the Home button once remapped) fires an "appcontrol" event in the
+       running page instead of reloading it, so Home stays instant. -->
+  <tizen:app-control>
+    <tizen:src name="index.html" reload="disable"/>
+    <tizen:operation name="http://tizen.org/appcontrol/operation/main"/>
+  </tizen:app-control>
+  <tizen:application id="FrHome0001.Home" package="FrHome0001" required_version="2.4"/>
+  <!-- Watcher: brings this home screen back after an app closes, on TVs whose Home button
+       cannot be changed. Idle unless the home screen switches it on. -->
+  <tizen:service id="FrHome0001.Watcher" on-boot="true" auto-restart="true">
+    <tizen:content src="service/index.js"/>
+    <tizen:name>HomeWatcher</tizen:name>
+    <tizen:description>Returns to the home screen when an app closes</tizen:description>
+  </tizen:service>
+  <tizen:profile name="tv-samsung"/>
+  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
+  <!-- Keep the app warm in memory so Home paints immediately. -->
+  <tizen:metadata key="http://samsung.com/tv/metadata/prelaunch.support" value="true"/>
+  <tizen:metadata key="http://tizen.org/metadata/app_ui_type/base_screen_resolution" value="extensive"/>
+  <access origin="*" subdomains="true"/>
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+  <tizen:privilege name="http://tizen.org/privilege/application.info"/>
+  <tizen:privilege name="http://tizen.org/privilege/tv.window"/>
+  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+</widget>

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Settings · Frame Art{% endblock %}
+{% block back %}<a class="back" href="{{ url_for('index') }}" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span>Frame Art</span></a>{% endblock %}
+{% block body %}
+<div class="narrow">
+<h1>Settings</h1>
+<form method="post" action="{{ url_for('save_settings') }}" class="stack">
+  <section class="card">
+    <h2>Slideshow</h2>
+    <label class="field"><span>Change every</span>
+      <span class="inline"><input type="number" name="interval" min="1" max="1440" value="{{ interval }}" inputmode="numeric"> min</span></label>
+    <label class="field switch"><span>Shuffle</span><input type="checkbox" name="shuffle" {% if shuffle %}checked{% endif %}><i></i></label>
+    <p class="muted small">Applies to every collection, the next time it plays.</p>
+  </section>
+  <section class="card">
+    <h2>Picture</h2>
+    {% for t in ['painting', 'photo'] %}
+    <div class="pair">
+      <div class="pair-label">{{ 'Paintings' if t == 'painting' else 'Photos' }}</div>
+      <label class="field"><span>Brightness</span><input type="number" name="{{ t }}_brightness" min="0" max="10" value="{{ types[t].brightness }}" inputmode="numeric"></label>
+      <label class="field"><span>Warmth</span><input type="number" name="{{ t }}_color_temperature" min="-5" max="5" value="{{ types[t].color_temperature }}" inputmode="numeric"></label>
+    </div>
+    {% endfor %}
+  </section>
+  <button class="btn primary">Save</button>
+</form>
+
+<section class="card" id="tvs">
+  <h2>TVs</h2>
+  <div id="tvlist" class="muted small">Checking…</div>
+  <p class="muted small">This page only uses each TV's basic network status. It never talks to the TV's art service.</p>
+</section>
+
+<section class="card">
+  <h2>Adding images</h2>
+  <p class="small">Drop images into a folder here and they appear within about a minute:</p>
+  {% for d in inbox_dirs %}<code class="path">{{ d }}/&lt;collection&gt;/</code>{% endfor %}
+</section>
+
+<section class="card" id="hidden-collections">
+  <h2>Hidden collections</h2>
+  {% if hidden_cols %}
+  <details>
+    <summary class="muted">Show hidden collections ({{ hidden_cols|length }})</summary>
+    <div class="stack" style="margin-top:10px">
+      {% for c in hidden_cols %}
+      <form method="post" action="{{ url_for('restore_collection', slug=c.slug) }}" class="row" style="justify-content:space-between;align-items:center">
+        <span>{{ c.name }} <span class="muted small">· {{ c.images|length }}</span></span>
+        <button class="btn small">Restore</button>
+      </form>
+      {% endfor %}
+    </div>
+  </details>
+  {% else %}<div class="muted small">None. Deleting a collection that comes from a watched folder hides it here.</div>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Backup</h2>
+  <p class="small muted">A zip of every collection, its settings and the app's state.</p>
+  <a class="btn" href="{{ url_for('export') }}">Download backup</a>
+</section>
+
+<section class="card danger-zone" id="delete">
+  <h2>Delete adopted images</h2>
+  <p class="small muted">Your own images that were already on a TV before this app. Deleting them removes them from the TV for good. Play another collection on that TV first.</p>
+  {% for k, info in adopted.items() %}
+  <div class="tvdel">
+    <div class="pair-label">{{ tvs[k].name }}: {{ info.ids|length }} image{{ '' if info.ids|length == 1 else 's' }}</div>
+    {% if info.ids %}
+      {% if previews[k] %}<div class="strip">{% for u in previews[k][:12] %}<img src="{{ u }}" alt="" loading="lazy">{% endfor %}</div>{% endif %}
+      {% if info.blocked_by_live %}
+        <p class="small">The collection playing on {{ tvs[k].name }} still uses these. Play a different collection there first.</p>
+      {% else %}
+      <form method="post" action="{{ url_for('delete_adopted', tv_key=k) }}" class="row" onsubmit="return confirm('Delete {{ info.ids|length }} image(s) from {{ tvs[k].name }} permanently?')">
+        <input type="hidden" name="ids" value="{{ info.ids|join(',') }}">
+        <input name="confirm" placeholder="Type DELETE" autocomplete="off" autocapitalize="characters" required pattern="DELETE">
+        <button class="btn danger">Delete from {{ tvs[k].name }}</button>
+      </form>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+fetch('/api/status').then(r => r.json()).then(d => {
+  document.getElementById('tvlist').innerHTML = Object.values(d.tvs).map(t => `
+    <div class="tvrow"><span class="dot ${t.online ? 'on' : 'off'}"></span>
+      <div><b>${esc(t.name)}</b> <span class="muted">${t.online ? 'online' : 'offline'}${t.power ? ' · ' + esc(t.power) : ''} · ${esc(t.model || '')} ${esc(t.resolution)}</span>
+      ${t.art_blocked ? `<div class="warn">${esc(t.art_blocked)}</div>` : ''}
+      ${t.live_collection ? `<div class="muted">Playing: ${esc(t.live_collection)}</div>` : ''}
+      ${t.queued ? `<div class="muted">Waiting to retry: ${esc(t.queued.collection)}</div>` : ''}
+      ${t.art_last_error && !t.art_blocked ? `<div class="muted">Last problem: ${esc(t.art_last_error)}</div>` : ''}</div></div>`).join('');
+}).catch(() => { document.getElementById('tvlist').textContent = 'Couldn\'t load status.'; });
+</script>
+{% endblock %}

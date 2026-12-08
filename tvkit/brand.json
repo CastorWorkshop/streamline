@@ -1,0 +1,14 @@
+{
+  "name": "Streamline",
+  "slug": "streamline",
+  "tagline": "A calm, ad-free home screen for your Samsung TV.",
+  "bundle_id": "com.castorworkshop.streamline",
+  "maker": "Castor Workshop",
+  "site": "https://streamline.castorworkshop.com",
+  "help": "https://streamline.castorworkshop.com/help/",
+  "repo": "https://github.com/CastorWorkshop/streamline",
+  "local_host": "tv.local",
+  "tv_app_id": "CwHome0001.Home",
+  "tv_package_id": "CwHome0001",
+  "version": "0.1.0"
+}

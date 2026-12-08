@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home screen · __NAME__</title>
+<style>
+:root { --bg:#efe6d3; --paper:#f8f2e4; --ink:#4a3526; --soft:#7a6654; --line:#d9ccb2; --accent:#b67a47; --bad:#a3442f; --good:#3f6b4f; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif; }
+header { display:flex; justify-content:space-between; align-items:center; padding:14px 18px; border-bottom:1px solid var(--line); }
+header a { color:var(--accent); }
+main { max-width:640px; margin:0 auto; padding:22px 18px 60px; }
+h1 { font:400 28px Georgia,serif; margin:0 0 10px; } h2 { font:400 20px Georgia,serif; margin:0 0 8px; }
+.card { background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin:0 0 16px; }
+.muted { color:var(--soft); } .small { font-size:15px; }
+ul { list-style:none; margin:0; padding:0; }
+li.tile { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--line); border-radius:9px; margin-bottom:6px; background:#fff; }
+li.tile span { flex:1; font-weight:600; }
+button { font:inherit; color:inherit; }
+.ib { border:1px solid var(--line); background:var(--paper); border-radius:8px; width:40px; height:40px; }
+.ib:disabled { opacity:.3; }
+.chip { border:1.5px dashed var(--accent); background:transparent; border-radius:99px; padding:8px 14px; margin:0 6px 8px 0; }
+.btn { background:var(--ink); color:var(--paper); border:0; border-radius:10px; padding:14px 22px; font-weight:600; width:100%; }
+.btn:disabled { opacity:.5; }
+label { display:flex; gap:12px; padding:8px 0; align-items:flex-start; } label input { width:22px; height:22px; accent-color:var(--accent); flex:none; }
+select, input[type=text] { font:inherit; padding:10px 12px; border-radius:10px; border:1.5px solid var(--line); background:#fff; color:var(--ink); width:100%; }
+.problem { border:2px solid var(--bad); background:#fbeee6; border-radius:14px; padding:16px 18px; margin:0 0 16px; }
+.problem h2 { color:var(--bad); } .problem ol { padding-left:22px; }
+.good { border-left:4px solid var(--good); background:#e4ecdc; padding:12px 14px; border-radius:0 10px 10px 0; margin:0 0 16px; }
+footer { color:var(--soft); font-size:14px; margin-top:26px; }
+</style>
+</head>
+<body>
+<header><img src="/home/wordmark.svg" alt="__NAME__" height="16"><a id="artlink" href="/" hidden>Art</a></header>
+<main>
+<h1>Home screen</h1>
+<p class="muted">Choose which apps are on your TV's home screen and in what order, then send it to the TV. The TV needs to be switched on.</p>
+<div id="out" aria-live="polite"></div>
+<footer>
+<p><b>Why does my browser say “not secure”?</b> This page comes from the Mac in your home and never leaves your home network. Browsers show that label for any home address, because certificates are only issued for public websites. Nothing typed here goes to the internet.</p>
+<p>This page works while __NAME__ is open on the Mac. <a href="__HELP__">Help</a></p>
+</footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  var out = document.getElementById("out"), S = { tvs: [], tv: null, apps: [], layout: null, max: 10 };
+  function h(tag, attrs) {
+    var el = document.createElement(tag), kids = Array.prototype.slice.call(arguments, 2);
+    for (var k in attrs || {}) { if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), attrs[k]); else if (attrs[k] === true) el.setAttribute(k, ""); else if (attrs[k] !== false && attrs[k] != null) el.setAttribute(k, attrs[k]); }
+    kids.forEach(function add(c) { if (c == null || c === false) return; if (Array.isArray(c)) return c.forEach(add); el.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return el;
+  }
+  function call(path, body) {
+    return fetch("/home/api/" + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined)
+      .then(function (r) { return r.json(); }, function () {
+        throw { title: "This page lost touch with the Mac", body: "", steps: ["Make sure __NAME__ is still open on the Mac and that this device is on the same Wi-Fi.", "Then reload this page."] };
+      }).then(function (d) { if (!d.ok) throw d.problem; return d; });
+  }
+  function problem(p, again) {
+    out.textContent = "";
+    out.appendChild(h("div", { class: "problem", role: "alert" }, h("h2", null, p.title || "Something went wrong"), p.body ? h("p", null, p.body) : null,
+      h("ol", null, (p.steps || ["Try again."]).map(function (s) { return h("li", null, s); })),
+      h("button", { class: "btn", onclick: again }, "Try again")));
+  }
+  function start() {
+    out.textContent = "Loading…";
+    call("tvs").then(function (d) {
+      S.tvs = d.tvs.filter(function (t) { return t.ready; }); S.max = d.max_apps;
+      document.getElementById("artlink").hidden = !d.tvs.some(function (t) { return t.frame; });
+      if (!S.tvs.length) { out.textContent = ""; out.appendChild(h("div", { class: "card" }, "No TV is set up yet. Open __NAME__ on the Mac and finish setup there first.")); return; }
+      S.tv = S.tv || S.tvs[0].id; load();
+    }, function (p) { problem(p, start); });
+  }
+  function load() {
+    out.textContent = "Asking the TV which apps it has…";
+    call("apps", { tv: S.tv }).then(function (d) { S.apps = d.apps; S.layout = d.layout; S.frame = d.frame; draw(); }, function (p) { problem(p, load); });
+  }
+  function draw(message) {
+    var L = S.layout, on = {};
+    out.textContent = "";
+    if (message) out.appendChild(h("div", { class: "good" }, message));
+    if (S.tvs.length > 1) {
+      var pick = h("select", { "aria-label": "Which TV", onchange: function () { S.tv = pick.value; load(); } },
+        S.tvs.map(function (t) { return h("option", { value: t.id, selected: t.id === S.tv }, t.name); }));
+      out.appendChild(h("div", { class: "card" }, h("h2", null, "Which TV"), pick));
+    }
+    L.apps.forEach(function (a) { on[a.appId] = 1; });
+    out.appendChild(h("div", { class: "card" }, h("h2", null, "Apps, in order"), h("p", { class: "muted small" }, L.apps.length + " of " + S.max),
+      h("ul", null, L.apps.map(function (a, i) {
+        return h("li", { class: "tile" }, h("span", null, a.label),
+          h("button", { class: "ib", "aria-label": "Move " + a.label + " earlier", disabled: i === 0, onclick: function () { move(i, -1); } }, "↑"),
+          h("button", { class: "ib", "aria-label": "Move " + a.label + " later", disabled: i === L.apps.length - 1, onclick: function () { move(i, 1); } }, "↓"),
+          h("button", { class: "ib", "aria-label": "Take " + a.label + " off", onclick: function () { L.apps.splice(i, 1); draw(); } }, "✕"));
+      })),
+      h("p", { class: "muted small" }, "Add:"),
+      h("div", null, S.apps.filter(function (a) { return !on[a.appId]; }).map(function (a) {
+        return h("button", { class: "chip", disabled: L.apps.length >= S.max, onclick: function () { L.apps.push({ appId: a.appId, label: a.label, storeId: a.storeId }); draw(); } }, "+ " + a.label);
+      }))));
+    function toggle(label, get, set) {
+      var box = h("input", { type: "checkbox" }); box.checked = get(); box.addEventListener("change", function () { set(box.checked); });
+      return h("label", null, box, h("span", null, label));
+    }
+    var scenes = [["fireplace", "Fireplace scene"], ["rain", "Rainy window scene"], ["snow", "Snowy window scene"]];
+    out.appendChild(h("div", { class: "card" }, h("h2", null, "Extras"),
+      toggle("Continue watching row", function () { return L.continueWatching; }, function (v) { L.continueWatching = v; }),
+      scenes.map(function (s) { return toggle(s[1], function () { return L.scenes.indexOf(s[0]) >= 0; },
+        function (v) { L.scenes = scenes.map(function (x) { return x[0]; }).filter(function (k) { return k === s[0] ? v : L.scenes.indexOf(k) >= 0; }); }); }),
+      S.frame ? toggle("Art Mode tile, and return to art when idle", function () { return L.art; }, function (v) { L.art = v; L.artAfterMin = v ? 5 : 0; }) : null,
+      h("p", { class: "muted small" }, "Weather is set in __NAME__ on the Mac.")));
+    out.appendChild(h("button", { class: "btn", onclick: save }, "Send to TV"));
+  }
+  function move(i, by) { var a = S.layout.apps.splice(i, 1)[0]; S.layout.apps.splice(i + by, 0, a); draw(); }
+  function save() {
+    if (!S.layout.apps.length) return alert("Add at least one app first.");
+    out.textContent = ""; var line = h("p", null, "Starting…"); out.appendChild(h("div", { class: "card" }, h("h2", null, "Sending to the TV"), line, h("p", { class: "muted small" }, "This takes about a minute. Keep the TV on.")));
+    call("save", { tv: S.tv, layout: S.layout }).then(function (d) {
+      (function poll() {
+        call("job/" + d.job.id).then(function (r) {
+          line.textContent = r.job.steps[r.job.steps.length - 1] || "Starting…";
+          if (r.job.status === "done") return draw("Sent. Your TV's home screen is updated.");
+          if (r.job.status === "failed") return problem(r.job.problem, save);
+          setTimeout(poll, 700);
+        }, function (p) { problem(p, save); });
+      })();
+    }, function (p) { problem(p, save); });
+  }
+  start();
+})();
+</script>
+</body>
+</html>

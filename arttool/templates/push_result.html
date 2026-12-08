@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block body %}
+<p class="small"><a href="{{ url_for('collection', slug=c.slug) }}">← {{ c.name }}</a></p>
+<h1>{{ "Dry run" if result.dry_run else "Push" }}: {{ c.name }}</h1>
+{% if result.note %}<div class="banner">{{ result.note }}</div>{% endif %}
+{% for k, r in result.results.items() %}
+<div class="card">
+  <div class="row"><b>{{ tvs[k].name }}</b>
+    <span class="pill {{ 'ok' if r.status == 'done' else ('warn' if r.status in ('queued','dry-run') else 'bad') }}">{{ r.status }}</span></div>
+  {% if r.error %}<p class="small">Error: {{ r.error }}. Queued to retry automatically.</p>{% endif %}
+  <pre style="margin-top:8px">{{ r.plan|join('\n') }}</pre>
+</div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ name }} · Frame Art{% endblock %}
+{% block back %}<a class="back" href="{{ url_for('collection', slug=c.slug) }}" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span>{{ c.name }}</span></a>{% endblock %}
+{% block body %}
+<h1 class="clip">{{ name }}</h1>
+{% if c.type == 'photo' %}
+<div class="card">
+  <p class="small muted" style="margin-top:0">Drag the box to choose what fills the screen. It saves automatically.</p>
+  <div class="stage" id="stage">
+    <img id="img" src="{{ url_for('thumb', slug=c.slug, name=name, size='large') }}" alt="">
+    <div class="cropbox" id="box"></div>
+  </div>
+  <div class="row small" style="margin-top:8px"><button class="btn" id="center">Centre</button><span id="saved" class="muted"></span></div>
+</div>
+{% else %}
+<div class="card">
+  <p class="small muted" style="margin-top:0">Paintings are never cropped or colour-corrected. {% if matte and matte != 'none' %}The TV draws the matte (<code>{{ matte }}</code>) around the whole work (skipped for images that already fill a 16:9 screen).{% else %}They fill the screen: the whole work is fitted and any leftover area is a plain colour taken from the image's edges.{% endif %} This preview is what each TV gets.</p>
+</div>
+{% endif %}
+<h2>What each TV gets</h2>
+<div class="row" style="align-items:flex-start">
+{% for k, tv in tvs.items() %}
+  <div><div class="small muted">{{ tv.name }} · {{ tv.width }}×{{ tv.height }}</div>
+    <div class="tvframe"><div class="screen" style="background:{{ mcss.color }}">
+      <div class="matte {% if mcss.shadow %}shadow{% endif %}" style="padding:{{ mcss.pad }}%">
+        <img class="pv" data-src="{{ url_for('preview', slug=c.slug, tv_key=k, name=name) }}" src="{{ url_for('preview', slug=c.slug, tv_key=k, name=name) }}" alt="">
+      </div></div></div></div>
+{% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+{% if c.type == 'photo' %}
+<script>
+const img = document.getElementById('img'), box = document.getElementById('box'), saved = document.getElementById('saved');
+const ASPECT = 16/9; let focus = {{ focus|tojson }};
+function layout(){
+  const W = img.clientWidth, H = img.clientHeight; if(!W) return;
+  let bw, bh; if(W/H > ASPECT){ bh = H; bw = H*ASPECT; } else { bw = W; bh = W/ASPECT; }
+  let l = Math.min(Math.max(focus[0]*W - bw/2, 0), W-bw), t = Math.min(Math.max(focus[1]*H - bh/2, 0), H-bh);
+  Object.assign(box.style, {left:l+'px', top:t+'px', width:bw+'px', height:bh+'px'});
+}
+let drag = null, timer = null;
+box.addEventListener('pointerdown', e => { drag = {x:e.clientX, y:e.clientY, l:box.offsetLeft, t:box.offsetTop}; box.setPointerCapture(e.pointerId); });
+box.addEventListener('pointermove', e => {
+  if(!drag) return;
+  const W = img.clientWidth, H = img.clientHeight, bw = box.offsetWidth, bh = box.offsetHeight;
+  const l = Math.min(Math.max(drag.l + e.clientX - drag.x, 0), W-bw), t = Math.min(Math.max(drag.t + e.clientY - drag.y, 0), H-bh);
+  box.style.left = l+'px'; box.style.top = t+'px';
+  focus = [(l + bw/2)/W, (t + bh/2)/H];
+});
+function save(){
+  saved.textContent = 'Saving…';
+  fetch('{{ url_for("set_focus", slug=c.slug, name=name) }}', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({x:focus[0], y:focus[1]})})
+    .then(r => { saved.textContent = r.ok ? 'Saved' : 'Save failed';
+      document.querySelectorAll('img.pv').forEach(p => p.src = p.dataset.src + '?t=' + Date.now()); });
+}
+box.addEventListener('pointerup', () => { if(drag){ drag = null; clearTimeout(timer); timer = setTimeout(save, 150); } });
+document.getElementById('center').onclick = () => { focus = [0.5, 0.5]; layout(); save(); };
+img.complete ? layout() : img.addEventListener('load', layout);
+addEventListener('resize', layout);
+</script>
+{% endif %}
+{% endblock %}

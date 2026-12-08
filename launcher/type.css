@@ -1,0 +1,61 @@
+/* Clock, date and weather typefaces (all SIL OFL, bundled). config.font picks one;
+   only the chosen font file is actually loaded. */
+@font-face { font-family: "Instrument Serif"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/InstrumentSerif-Regular.woff2) format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-style: italic; font-weight: 400; font-display: swap; src: url(fonts/InstrumentSerif-Italic.woff2) format("woff2"); }
+@font-face { font-family: "Syne"; font-weight: 400 800; font-display: swap; src: url(fonts/Syne-Variable.woff2) format("woff2"); }
+@font-face { font-family: "Bebas Neue"; font-weight: 400; font-display: swap; src: url(fonts/BebasNeue.woff2) format("woff2"); }
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 300 700; font-display: swap; src: url(fonts/Fraunces-Variable.woff2) format("woff2"); }
+@font-face { font-family: "Fraunces"; font-style: italic; font-weight: 300 700; font-display: swap; src: url(fonts/Fraunces-Italic-Variable.woff2) format("woff2"); }
+@font-face { font-family: "Big Shoulders Display"; font-weight: 100 900; font-display: swap; src: url(fonts/BigShouldersDisplay-Variable.woff2) format("woff2"); }
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 200 800; font-display: swap; src: url(fonts/Manrope-Variable.woff2) format("woff2"); }
+@font-face { font-family: "Playfair Display"; font-style: normal; font-weight: 400 900; font-display: swap; src: url(fonts/PlayfairDisplay.woff2) format("woff2"); }
+@font-face { font-family: "Playfair Display"; font-style: italic; font-weight: 400 900; font-display: swap; src: url(fonts/PlayfairDisplay-Italic.woff2) format("woff2"); }
+@font-face { font-family: "DM Serif Display"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/DMSerifDisplay.woff2) format("woff2"); }
+@font-face { font-family: "DM Serif Display"; font-style: italic; font-weight: 400; font-display: swap; src: url(fonts/DMSerifDisplay-Italic.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant"; font-style: normal; font-weight: 300 700; font-display: swap; src: url(fonts/Cormorant.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant"; font-style: italic; font-weight: 300 700; font-display: swap; src: url(fonts/Cormorant-Italic.woff2) format("woff2"); }
+@font-face { font-family: "Outfit"; font-weight: 100 900; font-display: swap; src: url(fonts/Outfit.woff2) format("woff2"); }
+@font-face { font-family: "Unbounded"; font-weight: 200 900; font-display: swap; src: url(fonts/Unbounded.woff2) format("woff2"); }
+
+[data-font="syne"] .fh-clock { font-family: "Syne", sans-serif; font-weight: 800; font-size: 136px; letter-spacing: -5px; }
+[data-font="syne"] .fh-date { font-family: "Syne", sans-serif; font-weight: 600; font-size: 36px; letter-spacing: 5px; text-transform: uppercase; }
+[data-font="bebas"] .fh-clock { font-family: "Bebas Neue", sans-serif; font-size: 184px; letter-spacing: 3px; }
+[data-font="bebas"] .fh-date { font-family: "Bebas Neue", sans-serif; font-size: 58px; letter-spacing: 8px; }
+[data-font="fraunces"] .fh-clock { font-family: "Fraunces", Georgia, serif; font-weight: 600; font-size: 150px; letter-spacing: -4px; font-optical-sizing: auto; }
+[data-font="fraunces"] .fh-date { font-family: "DM Serif Display", Georgia, serif; font-style: italic; font-weight: 400; font-size: 52px; }
+[data-font="shoulders"] .fh-clock { font-family: "Big Shoulders Display", sans-serif; font-weight: 800; font-size: 176px; letter-spacing: 1px; }
+[data-font="shoulders"] .fh-date { font-family: "Big Shoulders Display", sans-serif; font-weight: 600; font-size: 50px; letter-spacing: 6px; text-transform: uppercase; }
+[data-font="instrument"] .fh-clock { font-family: "Instrument Serif", Georgia, serif; font-size: 150px; letter-spacing: -2px; }
+[data-font="instrument"] .fh-date { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-size: 54px; }
+[data-font="syne"] .fh-weather { font-family: "Syne", sans-serif; font-weight: 700; }
+[data-font="bebas"] .fh-weather { font-family: "Bebas Neue", sans-serif; font-weight: 400; font-size: 84px; letter-spacing: 2px; }
+[data-font="fraunces"] .fh-weather { font-family: "Fraunces", serif; }
+[data-font="shoulders"] .fh-weather { font-family: "Big Shoulders Display", sans-serif; font-weight: 700; font-size: 76px; }
+[data-font="instrument"] .fh-weather { font-family: "Instrument Serif", serif; font-weight: 400; font-size: 76px; }
+[data-font="playfair"] .fh-clock { font-family: "Playfair Display", serif; font-weight: 700; font-size: 150px; letter-spacing: -2px; }
+[data-font="playfair"] .fh-date { font-family: "Playfair Display", serif; font-style: italic; font-size: 50px; }
+[data-font="playfair"] .fh-weather { font-family: "Playfair Display", serif; font-weight: 700; }
+[data-font="dmserif"] .fh-clock { font-family: "DM Serif Display", serif; font-size: 160px; letter-spacing: -2px; }
+[data-font="dmserif"] .fh-date { font-family: "DM Serif Display", serif; font-style: italic; font-size: 52px; }
+[data-font="dmserif"] .fh-weather { font-family: "DM Serif Display", serif; font-weight: 400; font-size: 72px; }
+[data-font="cormorant"] .fh-clock { font-family: "Cormorant", serif; font-weight: 500; font-size: 184px; letter-spacing: -2px; }
+[data-font="cormorant"] .fh-date { font-family: "Cormorant", serif; font-style: italic; font-weight: 500; font-size: 60px; }
+[data-font="cormorant"] .fh-weather { font-family: "Cormorant", serif; font-weight: 600; font-size: 80px; }
+[data-font="outfit"] .fh-clock { font-family: "Outfit", sans-serif; font-weight: 200; font-size: 164px; letter-spacing: -5px; }
+[data-font="outfit"] .fh-date { font-family: "Outfit", sans-serif; font-weight: 300; font-size: 42px; letter-spacing: 4px; text-transform: uppercase; }
+[data-font="outfit"] .fh-weather { font-family: "Outfit", sans-serif; font-weight: 300; font-size: 72px; }
+[data-font="unbounded"] .fh-clock { font-family: "Unbounded", sans-serif; font-weight: 300; font-size: 124px; letter-spacing: -5px; }
+[data-font="unbounded"] .fh-date { font-family: "Unbounded", sans-serif; font-weight: 400; font-size: 32px; letter-spacing: 4px; text-transform: uppercase; }
+[data-font="unbounded"] .fh-weather { font-family: "Unbounded", sans-serif; font-weight: 400; font-size: 56px; }
+
+/* Tile label (sans) typeface: config.labelFont */
+@font-face { font-family: "DM Sans"; font-weight: 300 800; font-display: swap; src: url(fonts/DMSans.woff2) format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 300 800; font-display: swap; src: url(fonts/PlusJakartaSans.woff2) format("woff2"); }
+@font-face { font-family: "Figtree"; font-weight: 300 800; font-display: swap; src: url(fonts/Figtree.woff2) format("woff2"); }
+@font-face { font-family: "Inter Tight"; font-weight: 300 800; font-display: swap; src: url(fonts/InterTight.woff2) format("woff2"); }
+[data-label="manrope"] .fh-label.fh-label { font-family: "Manrope", sans-serif; font-weight: 600; letter-spacing: .2px; }
+[data-label="outfit"] .fh-label.fh-label { font-family: "Outfit", sans-serif; font-weight: 400; letter-spacing: .5px; }
+[data-label="dmsans"] .fh-label.fh-label { font-family: "DM Sans", sans-serif; font-weight: 500; letter-spacing: 0; }
+[data-label="jakarta"] .fh-label.fh-label { font-family: "Plus Jakarta Sans", sans-serif; font-weight: 500; letter-spacing: 0; }
+[data-label="figtree"] .fh-label.fh-label { font-family: "Figtree", sans-serif; font-weight: 500; letter-spacing: .2px; }
+[data-label="intertight"] .fh-label.fh-label { font-family: "Inter Tight", sans-serif; font-weight: 500; letter-spacing: .2px; }

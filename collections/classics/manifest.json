@@ -1,0 +1,150 @@
+{
+  "name": "Classics",
+  "type": "painting",
+  "items": [
+    {
+      "file": "01-pieter-bruegel-the-elder-hunters-in-the-snow.jpg",
+      "title": "Hunters in the Snow",
+      "artist": "Pieter Bruegel the Elder",
+      "year": "1565",
+      "source": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_(Winter)_-_Google_Art_Project.jpg",
+      "license": "Public domain",
+      "prep": "pad"
+    },
+    {
+      "file": "02-hendrick-avercamp-winter-landscape-with-ice-skaters.jpg",
+      "title": "Winter Landscape with Ice Skaters",
+      "artist": "Hendrick Avercamp",
+      "year": "c. 1608",
+      "source": "https://commons.wikimedia.org/wiki/File:Avercamp,_Hendrick_-_Winterlandschap_met_schaatsers_-_SK-A-1718.jpg",
+      "license": "Public domain",
+      "prep": "crop"
+    },
+    {
+      "file": "03-claude-monet-the-magpie.jpg",
+      "title": "The Magpie",
+      "artist": "Claude Monet",
+      "year": "1868-69",
+      "source": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_The_Magpie_-_Google_Art_Project.jpg",
+      "license": "Public domain",
+      "prep": "pad"
+    },
+    {
+      "file": "04-caspar-david-friedrich-the-sea-of-ice.jpg",
+      "title": "The Sea of Ice",
+      "artist": "Caspar David Friedrich",
+      "year": "1823-24",
+      "source": "https://commons.wikimedia.org/wiki/File:Das_Eismeer_(Caspar_David_Friedrich)-WUS03283.jpg",
+      "license": "Public domain",
+      "prep": "pad"
+    },
+    {
+      "file": "05-tom-thomson-the-red-forest.jpg",
+      "title": "The Red Forest",
+      "artist": "Tom Thomson",
+      "year": "1916",
+      "source": "https://commons.wikimedia.org/wiki/File:Tom_Thomson_Red_Forest.jpg",
+      "license": "Public domain",
+      "prep": "pad"
+    },
+    {
+      "file": "06-tom-thomson-sunset-canoe-lake.jpg",
+      "title": "Sunset, Canoe Lake",
+      "artist": "Tom Thomson",
+      "year": "1915",
+      "source": "https://commons.wikimedia.org/wiki/File:Tom_Thomson_Sunset,_Canoe_Lake.jpg",
+      "license": "Public domain",
+      "prep": "pad"
+    },
+    {
+      "file": "07-winslow-homer-the-gulf-stream.jpg",
+      "title": "The Gulf Stream",
+      "artist": "Winslow Homer",
+      "year": "1899",
+      "source": "https://commons.wikimedia.org/wiki/File:Winslow_Homer_-_The_Gulf_Stream_-_Metropolitan_Museum_of_Art.jpg",
+      "license": "Public domain",
+      "prep": "crop"
+    },
+    {
+      "file": "08-winslow-homer-breezing-up-a-fair-wind.jpg",
+      "title": "Breezing Up (A Fair Wind)",
+      "artist": "Winslow Homer",
+      "year": "1873-76",
+      "source": "https://commons.wikimedia.org/wiki/File:Winslow_Homer_-_Breezing_Up_(A_Fair_Wind).jpg",
+      "license": "Public domain",
+      "prep": "pad"
+    },
+    {
+      "file": "09-georges-seurat-a-sunday-on-la-grande-jatte.jpg",
+      "title": "A Sunday on La Grande Jatte",
+      "artist": "Georges Seurat",
+      "year": "1884-86",
+      "source": "https://commons.wikimedia.org/wiki/File:Georges_Seurat_-_A_Sunday_on_La_Grande_Jatte_--_1884_-_Google_Art_Project.jpg",
+      "license": "Public domain",
+      "prep": "pad"
+    },
+    {
+      "file": "10-georges-seurat-bathers-at-asnieres.jpg",
+      "title": "Bathers at Asnières",
+      "artist": "Georges Seurat",
+      "year": "1884",
+      "source": "https://commons.wikimedia.org/wiki/File:Baigneurs_a_Asnieres.jpg",
+      "license": "Public domain",
+      "prep": "pad"
+    },
+    {
+      "file": "11-utagawa-hiroshige-sudden-shower-at-shono.jpg",
+      "title": "Sudden Shower at Shōno (Fifty-three Stations of the Tōkaidō)",
+      "artist": "Utagawa Hiroshige",
+      "year": "1833–34",
+      "source": "https://images.metmuseum.org/CRDImages/as/original/DP122226.jpg",
+      "license": "Public domain (CC0 image: The Metropolitan Museum of Art)",
+      "prep": "trim+pad"
+    },
+    {
+      "file": "12-katsushika-hokusai-ejiri-in-suruga.jpg",
+      "title": "Ejiri in Suruga Province (Thirty-six Views of Mount Fuji)",
+      "artist": "Katsushika Hokusai",
+      "year": "c. 1830–32",
+      "source": "https://images.metmuseum.org/CRDImages/as/original/DP141030.jpg",
+      "license": "Public domain (CC0 image: The Metropolitan Museum of Art)",
+      "prep": "trim+pad"
+    },
+    {
+      "file": "13-utagawa-hiroshige-night-snow-at-kambara.jpg",
+      "title": "Night Snow at Kambara (Fifty-three Stations of the Tōkaidō)",
+      "artist": "Utagawa Hiroshige",
+      "year": "1833–34",
+      "source": "https://commons.wikimedia.org/wiki/File:Night_Snow_at_Kambara_(Kambara_Yoru_no_Yuki),_Station_15,_from_the_Fifty-Three_Stations_of_the_Tokaido_(Tokaido_Gojusantsugi_no_Uchi)_(Hoeido),_by_Utagawa_(And%C5%8D)_Hiroshige,_1832-1834,_Hood_Museum_-_PR.972.63.16.tif",
+      "license": "Public domain (image: Hood Museum of Art)",
+      "prep": "trim+pad"
+    },
+    {
+      "file": "14-henri-rousseau-the-sleeping-gypsy.jpg",
+      "title": "The Sleeping Gypsy",
+      "artist": "Henri Rousseau",
+      "year": "1897",
+      "source": "https://commons.wikimedia.org/wiki/File:La_Boh%C3%A9mienne_endormie.jpg",
+      "license": "Public domain",
+      "prep": "pad"
+    },
+    {
+      "file": "15-arnold-bocklin-isle-of-the-dead-third-version.jpg",
+      "title": "Isle of the Dead (third version)",
+      "artist": "Arnold Böcklin",
+      "year": "1883",
+      "source": "https://commons.wikimedia.org/wiki/File:Arnold_B%C3%B6cklin_-_Die_Toteninsel_III_(Alte_Nationalgalerie,_Berlin).jpg",
+      "license": "Public domain",
+      "prep": "crop"
+    },
+    {
+      "file": "16-vasily-vereshchagin-taj-mahal.jpg",
+      "title": "The Taj Mahal, Agra",
+      "artist": "Vasily Vereshchagin",
+      "year": "1874–76",
+      "source": "https://commons.wikimedia.org/wiki/File%3A%D0%9C%D0%B0%D0%B2%D0%B7%D0%BE%D0%BB%D0%B5%D0%B9_%D0%A2%D0%B0%D0%B4%D0%B6-%D0%9C%D0%B0%D1%85%D0%B0%D0%BB_%D0%B2_%D0%90%D0%B3%D1%80%D0%B5.jpg",
+      "license": "Public domain",
+      "prep": "trim+pad"
+    }
+  ]
+}

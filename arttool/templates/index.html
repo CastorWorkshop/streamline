@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="showing">
+  {% for t in showing %}
+  <a class="now card" {% if t.slug %}href="{{ url_for('collection', slug=t.slug) }}"{% endif %}>
+    <div class="now-img">{% if t.img %}<img src="{{ t.img }}" alt="" loading="lazy">{% else %}<div class="ph"></div>{% endif %}</div>
+    <div class="now-text">
+      <div class="eyebrow"><span class="dot" data-tv="{{ t.key }}"></span>{{ t.name }}</div>
+      <div class="now-title">{{ t.label }}</div>
+      {% if t.sub %}<div class="muted small now-sub">{{ t.sub }}</div>{% endif %}
+      <div class="push-prog small" data-tv="{{ t.key }}" hidden></div>
+    </div>
+  </a>
+  {% endfor %}
+</section>
+
+<h2 class="section">Collections</h2>
+<section class="grid cols">
+  {% for c in collections %}
+  <a class="coll" href="{{ url_for('collection', slug=c.slug) }}">
+    <div class="cover">{% if c.cover %}<img src="{{ c.cover }}" alt="" loading="lazy">{% else %}<div class="ph"></div>{% endif %}</div>
+    <div class="coll-name">{{ c.name }}</div>
+    <div class="muted small">{{ c.count }} {{ 'painting' if c.type == 'painting' else 'photo' }}{{ '' if c.count == 1 else 's' }}</div>
+  </a>
+  {% endfor %}
+  <details class="coll new">
+    <summary><div class="cover add">+</div><div class="coll-name">New collection</div><div class="muted small">For your own uploads</div></summary>
+    <form method="post" action="{{ url_for('create_collection') }}" class="stack">
+      <input name="name" placeholder="Name" required autocomplete="off">
+      <div class="seg">
+        <label><input type="radio" name="type" value="painting" checked><span>Paintings</span></label>
+        <label><input type="radio" name="type" value="photo"><span>Photos</span></label>
+      </div>
+      <button class="btn primary">Create</button>
+    </form>
+  </details>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const seen = {};   // TVs we saw running on this page
+  FrameProgress.watch((d, running) => {
+    let finished = false;
+    for (const [k, p] of Object.entries(d)) {
+      const el = document.querySelector(`.push-prog[data-tv="${k}"]`); if (!el) continue;
+      if (p.running) seen[k] = true;
+      const show = p.running || (seen[k] && (p.phase === 'ok' || p.phase === 'problem'));
+      el.hidden = !show;
+      if (!show) continue;
+      el.innerHTML = FrameProgress.html(FrameProgress.line(p, false));
+      if (!p.running && seen[k] === true) { seen[k] = 'done'; finished = true; }
+    }
+    const problem = Object.values(d).some(p => p.phase === 'problem');
+    if (finished && !running && !problem) setTimeout(() => location.reload(), 4000);   // refresh the card's picture; errors stay visible
+  });
+})();
+fetch('/api/status').then(r => r.json()).then(d => {
+  document.querySelectorAll('.dot[data-tv]').forEach(el => {
+    const t = d.tvs[el.dataset.tv]; if (!t) return;
+    el.classList.add(t.online ? 'on' : 'off');
+    el.title = t.online ? 'Online' : 'Offline';
+  });
+}).catch(() => {});
+</script>
+{% endblock %}

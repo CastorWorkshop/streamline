@@ -1,0 +1,44 @@
+from tvkit import brand, layout as L
+
+TV = {"frame": True, "model": "QN55LS03B"}
+APPS = [{"appid": "org.tizen.netflix-app", "name": "Netflix", "store_id": "11101200001"},
+        {"appid": "3KA0pm7a7V.TubiTV", "name": "Tubi - Free Movies ＆ TV"},
+        {"appid": "abc.emanual", "name": "e-Manual"},
+        {"appid": brand.TV_APP_ID, "name": brand.NAME},
+        {"appid": "xYz1234567.Odd", "name": "Some Unknown App"}]
+
+
+def test_pickable_apps_hides_junk_and_our_own_app():
+    labels = [a["label"] for a in L.pickable_apps(APPS)]
+    assert labels[:2] == ["Netflix", "Tubi"] and "Some Unknown App" in labels
+    assert "e-Manual" not in labels and brand.NAME not in labels
+
+
+def test_clean_drops_anything_unsafe():
+    dirty = {"apps": [{"appId": "org.tizen.netflix-app", "label": "<b>Net</b>", "storeId": "11101200001"},
+                      {"appId": "bad id!"}, {"appId": "org.tizen.netflix-app"}, "nonsense"],
+             "scenes": ["rain", "volcano"], "weather": {"lat": "200", "lon": 1}, "artAfterMin": "soon", "watcher": "yes"}
+    clean = L.clean(dirty, TV)
+    assert [a["appId"] for a in clean["apps"]] == ["org.tizen.netflix-app"]
+    assert "<" not in clean["apps"][0]["label"]
+    assert clean["scenes"] == ["rain"] and clean["weather"] is None and clean["artAfterMin"] == 5
+    assert clean["watcher"] is False            # only a real True switches it on
+    assert L.clean({}, {"frame": False})["art"] is False
+
+
+def test_limits_apps_to_the_maximum():
+    many = {"apps": [{"appId": f"app{i:03d}.x", "label": str(i)} for i in range(30)]}
+    assert len(L.clean(many, TV)["apps"]) == L.MAX_APPS
+
+
+def test_build_config_rows():
+    chosen = L.clean(L.default_layout(L.pickable_apps(APPS), TV), TV)
+    config = L.build_config(chosen, TV, "0.1.3")
+    rows = {r["id"]: r["tiles"] for r in config["rows"]}
+    assert [t["label"] for t in rows["apps1"]] == ["Netflix", "Tubi"]
+    assert rows["apps1"][0]["storeId"] == "11101200001"
+    assert [t["type"] for t in rows["more"]] == ["art", "inputs"]
+    assert [t["type"] for t in rows["ambient"]] == ["scene", "scene", "scene", "samsung"]
+    assert config["appVersion"] == "0.1.3" and config["configUrl"] == "" and config["watcher"] is False
+    plain = L.build_config(L.clean({"apps": chosen["apps"], "scenes": []}, {"frame": False}), {"frame": False}, "1")
+    assert [t["type"] for r in plain["rows"] if r["id"] == "more" for t in r["tiles"]] == ["inputs"]

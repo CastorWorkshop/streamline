@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" data-font="fraunces" data-label="figtree">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<title>Home</title>
+<link rel="preload" href="fonts/Fraunces-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/DMSerifDisplay-Italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="type.css">
+<style>
+  :root { --bg: #0d0c0b; --fg: #f3efe8; --dim: #8d867c; --focus: #f3efe8; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; color: var(--fg);
+    /* Default backdrop when no image is set: warm, low-contrast, gallery-wall dark. */
+    background: var(--bg);
+    font-family: "Manrope", "SamsungOne", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  #top { position: absolute; top: 64px; left: 120px; right: 120px; height: 120px; display: flex; align-items: center; justify-content: space-between; }
+  #top > div { display: flex; align-items: baseline; }
+  #clock { line-height: 1; font-variant-numeric: lining-nums; }
+  #date { color: rgba(243,239,232,.88); margin-left: 36px; }
+  #grid { position: absolute; left: 120px; right: 120px; top: 290px; }
+  .row { display: flex; gap: 36px; margin-bottom: 44px; }
+  .row-label { position: absolute; margin-top: -44px; font-size: 22px; letter-spacing: 3px; text-transform: uppercase; color: var(--dim); }
+  .tile { position: relative; width: 300px; height: 190px; border-radius: 18px; background: #1c1a18;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    overflow: hidden; }
+  /* Focus = one persistent ring that slides between tiles (a single GPU layer, moved by transform).
+     Tiles themselves never change, so moving focus repaints nothing. */
+  #focusring { position: absolute; left: 0; top: 0; width: 316px; height: 206px; margin: -8px 0 0 -8px; border-radius: 24px;
+    border: 4px solid rgba(255,255,255,.92); box-sizing: border-box; pointer-events: none; z-index: 5;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.3);
+    transition: transform 110ms ease-out; will-change: transform; }
+  #focusring.jump { transition: none; }
+  #focusring.hidden { visibility: hidden; }
+  .tile.missing { opacity: .35; }
+  .tile.busy::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 18px; background: rgba(255,255,255,.08); }
+  .tile svg { width: 84px; height: 84px; }
+  .tile img { max-width: 200px; max-height: 96px; }
+  .tile .label { font-size: 30px; font-weight: 600; letter-spacing: .2px; }
+  .tile .wordmark { font-size: 46px; font-weight: 800; letter-spacing: -.5px; line-height: 1; }
+  #weather { display: flex; align-items: center; gap: 18px; font-size: 64px; font-weight: 600; letter-spacing: -1px; }
+  #weather svg { width: 68px; height: 68px; }
+  #hidden { position: absolute; top: 230px; right: 120px; }
+  #hidden .tile { width: 120px; height: 80px; opacity: 0; border-radius: 14px; }
+  #hidden .tile svg { width: 40px; height: 40px; }
+  #hidden .tile .label { display: none; }
+  #hidden .tile.focus { opacity: 1; }
+  /* HDMI shown inside the launcher: the video plane sits behind the page, so go transparent. */
+  html.embed, html.embed body { background: transparent; }
+  html.embed #top, html.embed #grid, html.embed #hidden, html.embed #bg, html.embed #bgshade, html.embed #credit { visibility: hidden; }
+  #bg, #bgshade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+  #bg { background: center / cover no-repeat; visibility: hidden; }
+  .tile.has-official { background: #000 !important; overflow: hidden; }
+  .tile img.official { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; border-radius: 18px; }
+  #top, #credit { text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+  #credit { position: absolute; left: 120px; bottom: 48px; font-size: 18px; color: rgba(243,239,232,.55); letter-spacing: .3px; }
+  .tile img.logo { max-width: 220px; max-height: 92px; }
+  #toast { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); padding: 18px 34px; border-radius: 40px;
+    background: rgba(40,37,33,.95); font-size: 26px; visibility: hidden; pointer-events: none; white-space: nowrap; }
+  #toast.show { visibility: visible; }
+  #grid { transition: transform 160ms ease-out; will-change: transform; }
+  /* More rows than fit: the next row peeks in under a soft fade. */
+  #fade { position: absolute; left: 0; right: 0; bottom: 0; height: 120px; visibility: hidden; pointer-events: none; z-index: 6;
+    background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.9)); }
+  #credit { z-index: 7; }
+  html.embed #fade { visibility: hidden !important; }
+  /* Continue watching cards */
+  .tile.cw { align-items: stretch; justify-content: flex-end; background: #23201d; }
+  .tile.cw .cwart { position: absolute; top: 0; left: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
+  .tile.cw .cwshade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 25%, rgba(0,0,0,.88) 100%); }
+  .tile.cw .cwtext { position: relative; padding: 0 16px 16px; }
+  .tile.cw .cwtitle { font-size: 23px; font-weight: 600; line-height: 1.15; max-height: 54px; overflow: hidden; }
+  .tile.cw .cwsrc { font-size: 17px; color: rgba(243,239,232,.72); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile.cw .cwbar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255,255,255,.22); }
+  .tile.cw .cwbar i { display: block; height: 100%; background: #f3efe8; }
+  /* Scenes */
+  #scene { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; visibility: hidden; background: #000; overflow: hidden; }
+  #scene.on { visibility: visible; }
+  #scenecanvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #scene.fireplace { background: #060302; }
+  #scene.fireplace #scenecanvas { left: 16%; width: 68%; top: 22%; height: 62%; }
+  #scene.fireplace #sceneframe { position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+    background:
+      radial-gradient(ellipse 46% 60% at 50% 64%, rgba(0,0,0,0) 62%, #060302 100%),
+      linear-gradient(180deg, #060302 0%, rgba(6,3,2,0) 30%, rgba(6,3,2,0) 78%, #0e0705 84%, #060302 100%); }
+  #scene.rain { background: radial-gradient(circle at 22% 62%, rgba(255,190,110,.20) 0, rgba(255,190,110,0) 9%), radial-gradient(circle at 71% 55%, rgba(120,190,255,.16) 0, rgba(120,190,255,0) 8%), radial-gradient(circle at 48% 70%, rgba(255,120,120,.12) 0, rgba(255,120,120,0) 7%), radial-gradient(circle at 86% 74%, rgba(255,220,150,.16) 0, rgba(255,220,150,0) 8%), linear-gradient(180deg, #0c1420 0%, #141e2c 55%, #0a0f18 100%); }
+  #scene.snow { background: radial-gradient(circle at 78% 22%, rgba(220,230,255,.16) 0, rgba(220,230,255,0) 14%), linear-gradient(180deg, #0a1326 0%, #17223d 60%, #2a3553 100%); }
+  /* The window: a frame and one crossbar each way. */
+  #scene.rain #sceneframe, #scene.snow #sceneframe { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border: 44px solid #0b0a0a;
+    background: linear-gradient(90deg, rgba(0,0,0,0) calc(50% - 11px), #0b0a0a calc(50% - 11px), #0b0a0a calc(50% + 11px), rgba(0,0,0,0) calc(50% + 11px)),
+      linear-gradient(180deg, rgba(0,0,0,0) calc(50% - 11px), #0b0a0a calc(50% - 11px), #0b0a0a calc(50% + 11px), rgba(0,0,0,0) calc(50% + 11px)); }
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="bgshade"></div>
+<div id="top"><div><span id="clock" class="fh-clock"></span><span id="date" class="fh-date"></span></div><div id="weather" class="fh-weather"></div></div>
+<div id="hidden"></div>
+<div id="grid"></div>
+<div id="credit"></div>
+<div id="fade"></div>
+<div id="toast"></div>
+<div id="scene"><canvas id="scenecanvas"></canvas><div id="sceneframe"></div></div>
+<script src="tiles.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
