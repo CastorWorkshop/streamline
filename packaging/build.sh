@@ -14,9 +14,13 @@ VERSION=$($PY -c 'import json;print(json.load(open("tvkit/brand.json"))["version
 
 rm -rf build dist
 $PY -m PyInstaller --noconfirm --distpath dist --workpath build packaging/app.spec
-APP="dist/$NAME.app"
 rm -rf "dist/$NAME"
-xattr -cr "$APP"
+# Sign and package from a temporary folder. In a folder synced by iCloud or another file
+# provider, macOS keeps re-adding Finder attributes to the app, and signing then fails
+# strict verification ("resource fork, Finder information, or similar detritus").
+STAGE=$(mktemp -d)
+ditto --norsrc --noextattr --noacl "dist/$NAME.app" "$STAGE/$NAME.app"
+APP="$STAGE/$NAME.app"
 
 if [ -n "${SIGN_ID:-}" ]; then
   codesign --force --deep --options runtime --timestamp --entitlements packaging/entitlements.plist --sign "$SIGN_ID" "$APP"
@@ -25,8 +29,7 @@ else
 fi
 
 DMG="dist/$NAME-$VERSION.dmg"
-STAGE=$(mktemp -d)
-cp -R "$APP" "$STAGE/"
+codesign --verify --deep --strict "$APP"
 ln -s /Applications "$STAGE/Applications"
 hdiutil create -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
 rm -rf "$STAGE"

@@ -38,7 +38,7 @@ def _ask_background(shared: bool) -> dict:
     import time
 
     from . import background
-    store.write_json(store.root() / "art-settings.json", {"shared": shared})
+    _save_settings(shared=shared)
     before = background.state().get("at")
     background.restart()
     for _ in range(60):
@@ -50,6 +50,15 @@ def _ask_background(shared: bool) -> dict:
             if now.get("running"):
                 break
     return status()
+
+
+def _settings() -> dict:
+    found = store.read_json(store.root() / "art-settings.json", {})
+    return found if isinstance(found, dict) else {}
+
+
+def _save_settings(**changes) -> None:
+    store.write_json(store.root() / "art-settings.json", dict(_settings(), **changes))
 
 
 def frame_tvs() -> dict:
@@ -72,7 +81,10 @@ def _config(shared: bool) -> dict:
     return load_config(path=None, overrides={
         "data_dir": str(store.sub("art")), "host": "0.0.0.0" if shared else "127.0.0.1", "port": PORT,
         "extra_ports": [80] if shared else [], "inbox_dir": str(inbox),
-        "collections_dirs": [str(p) for p in STARTER_CANDIDATES if p.is_dir()][:1],
+        # The starter collection, plus any folders of ready-made collections listed in
+        # art-settings.json under "collections_dirs" (there is no screen for this yet).
+        "collections_dirs": [str(p) for p in STARTER_CANDIDATES if p.is_dir()][:1]
+        + [str(d) for d in _settings().get("collections_dirs") or [] if isinstance(d, str) and Path(d).is_dir()],
         "allow_tv_writes": True, "tvs": tvs,
     })
 
@@ -112,7 +124,7 @@ def start(shared: bool | None = None) -> dict:
     """Start (or restart) the art page. Called when a Frame is set up and when sharing changes."""
     with _lock:
         if shared is None:
-            shared = bool(store.read_json(store.root() / "art-settings.json", {}).get("shared"))
+            shared = bool(_settings().get("shared"))
         if not store.tvs():
             raise Problem("unexpected", detail="Set up a TV first.")
         if _hosted_elsewhere():
@@ -138,7 +150,7 @@ def start(shared: bool | None = None) -> dict:
         _running.update(server=server, app=app, shared=shared, port80=80 in ports)
         if shared:
             _advertise()
-        store.write_json(store.root() / "art-settings.json", {"shared": shared})
+        _save_settings(shared=shared)
         log.info("art page on %s (shared=%s)", ports, shared)
         return status()
 
