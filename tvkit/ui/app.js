@@ -497,8 +497,31 @@
         var code = e.problem && e.problem.code, extra = null;
         if (code === "home_unsupported") extra = [btn("Use the experimental come-back mode instead", watcherInstead, "second"),
           link("Continue without it", function () { show("settings"); })];
+        else if (code === "home_remap_blocked") extra = [btn("Re-test now", recheck, "second"),
+          btn("Use the come-back mode instead", watcherInstead, "second"),
+          link("Continue without it", function () { show("settings"); })];
         fail(slot, apply, extra)(e);
       });
+    }
+    // Re-test (read-only) whether the TV will run the Home change now; a TV that blocks it today
+    // may allow it after a change. Offered when a change was refused with home_remap_blocked.
+    function recheck() {
+      slot.textContent = ""; slot.appendChild(h("div", { class: "card" }, busy("Re-testing the TV")));
+      api("home/recheck", withTv()).then(function (d) {
+        slot.textContent = "";
+        if (d.result && d.result.works) {
+          slot.appendChild(h("div", { class: "card" },
+            note("good", h("p", null, "Good news — the TV will allow the change now.")),
+            h("div", { class: "actions" }, btn("Set the Home button", apply))));
+        } else {
+          slot.appendChild(h("div", { class: "card" },
+            note("warn", h("p", null, "The TV still will not run the change. This is almost always a Samsung software update. ",
+              NAME + " keeps working from Apps, and you can re-test again later.")),
+            h("div", { class: "actions" }, btn("Re-test again", recheck, "second"),
+              btn("Use the come-back mode instead", watcherInstead, "second"),
+              link("Continue without it", function () { show("settings"); }))));
+        }
+      }, fail(slot, recheck));
     }
     function watcherInstead() {
       var layout = S.tv.layout || S.layout; layout.watcher = true; S.layout = layout; show("install");
