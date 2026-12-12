@@ -9,7 +9,7 @@ import hashlib
 import re
 import time
 
-from . import brand
+from . import brand, sites
 
 MAX_APPS = 10
 SCENES = {"fireplace": "Fireplace", "rain": "Rainy window", "snow": "Snowy window"}
@@ -53,12 +53,13 @@ def _short(name: str) -> str:
     return re.split(r"\s+[-–:|]\s+", name, maxsplit=1)[0][:24] or name[:24]
 
 
-def pickable_apps(parsed: list[dict]) -> list[dict]:
+def pickable_apps(parsed: list[dict], launcher_pkg: str = brand.TV_PACKAGE_ID) -> list[dict]:
     """The TV's own app list, tidied into what the person chooses tiles from."""
     out, seen = [], set()
+    own_pkgs = {launcher_pkg, brand.TV_PACKAGE_ID}
     for app in parsed:
         app_id, name = app["appid"], app.get("name") or app["appid"]
-        if app_id in seen or app_id.split(".")[0] == brand.TV_PACKAGE_ID or NOT_TILES.search(name):
+        if app_id in seen or app_id.split(".")[0] in own_pkgs or sites.is_site_app(app_id) or NOT_TILES.search(name):
             continue
         seen.add(app_id)
         known = _known(name)
@@ -75,6 +76,7 @@ def default_layout(apps: list[dict], tv: dict) -> dict:
         "apps": [{"appId": a["appId"], "label": a["label"], "storeId": a.get("storeId", "")}
                  for a in apps if a["known"]][:MAX_APPS] or
                 [{"appId": a["appId"], "label": a["label"], "storeId": a.get("storeId", "")} for a in apps[:5]],
+        "sites": [],
         "scenes": list(SCENES),
         "continueWatching": True,
         "watcher": False,
@@ -95,6 +97,12 @@ def clean(layout: dict, tv: dict) -> dict:
             store_id = str(a.get("storeId") or "")
             apps.append({"appId": app_id, "label": _text(a.get("label"), 24) or app_id,
                          "storeId": store_id if re.fullmatch(r"[0-9]{6,20}", store_id) else ""})
+    web, urls = [], set()
+    for s in layout.get("sites") or []:
+        url = sites.clean_url(s.get("url")) if isinstance(s, dict) else ""
+        if url and url not in urls:
+            urls.add(url)
+            web.append({"url": url, "name": _text(s.get("name"), 24) or url.split("/")[2]})
     weather = None
     w = layout.get("weather")
     if isinstance(w, dict):
@@ -118,7 +126,7 @@ def clean(layout: dict, tv: dict) -> dict:
         video = video_id(given.get(key)) if isinstance(given, dict) else ""
         if video and video != SCENE_VIDEOS[key]:
             videos[key] = video
-    return {"apps": apps[:MAX_APPS], "scenes": scenes, "sceneVideos": videos,
+    return {"apps": apps[:MAX_APPS], "sites": web[:sites.MAX_SITES], "scenes": scenes, "sceneVideos": videos,
             "continueWatching": layout.get("continueWatching", True) is not False,
             "watcher": layout.get("watcher") is True,
             "art": frame and layout.get("art", True) is not False,
@@ -152,10 +160,17 @@ def _app_tile(app: dict) -> dict:
     return tile
 
 
+def _site_tile(site: dict) -> dict:
+    tile = _app_tile({"appId": sites.app_id(site["url"]), "label": site["name"]})
+    tile.update(sites.tile_look(site["url"]))
+    tile.pop("fallback", None)
+    return tile
+
+
 def build_config(layout: dict, tv: dict, version: str) -> dict:
     """The object the TV app reads. `layout` must already be clean()."""
     rows = []
-    tiles = [_app_tile(a) for a in layout["apps"]]
+    tiles = [_app_tile(a) for a in layout["apps"]] + [_site_tile(s) for s in layout.get("sites", [])]
     for start in range(0, len(tiles), PER_ROW):
         rows.append({"id": f"apps{start // PER_ROW + 1}", "tiles": tiles[start:start + PER_ROW]})
     if rows:

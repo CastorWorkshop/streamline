@@ -25,7 +25,7 @@ import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import brand, layout as layouts, store
+from . import brand, layout as layouts, sites, store
 from .problems import Problem
 from .vendor.aerotizen import catalog, certs, sdk, signer
 from .vendor.aerotizen.sdb import Sdb, SdbError
@@ -370,14 +370,48 @@ def sign_in(tv_id: str, cancelled=lambda: False, open_url=webbrowser.open) -> No
 def tv_apps(tv_id: str) -> list[dict]:
     with _session(tv_id) as s:
         text = s.applist()
-    return layouts.pickable_apps(catalog.parse_applist(text))
+    return layouts.pickable_apps(catalog.parse_applist(text), _launcher_package_id(_tv(tv_id)))
 
 
-def _installed_version(applist_text: str) -> str | None:
+def _installed_version(applist_text: str, app_id: str = brand.TV_APP_ID) -> str | None:
     for app in catalog.parse_applist(applist_text):
-        if app["appid"] == brand.TV_APP_ID:
+        if app["appid"] == app_id:
             return app.get("version") or "installed"
     return None
+
+
+def _launcher_app_id(tv: dict) -> str:
+    """Which app id Streamline's launcher occupies on this TV.
+
+    Normally Streamline's own id. On a TV whose Home button is already held by another
+    launcher that we cannot re-point (the native Home helper is unavailable on that TV's
+    software), we install our launcher into that same slot instead, so the Home button
+    keeps working and now opens Streamline. The slot is a per-TV value, not a baked-in
+    special case: it defaults to Streamline's own id for every normal TV.
+    """
+    return tv.get("launcher_app_id") or brand.TV_APP_ID
+
+
+def _launcher_package_id(tv: dict) -> str:
+    return tv.get("launcher_package_id") or brand.TV_PACKAGE_ID
+
+
+def _next_version(tv: dict, build: int) -> str:
+    """A version to install that is always higher than whatever is on this TV.
+
+    Streamline's own versions are small (0.1.x). A TV that adopted another launcher's
+    slot may already carry that launcher's higher number, so climb above it rather than
+    hand the TV an apparent downgrade, which it can refuse.
+    """
+    base = f"{brand.VERSION.rsplit('.', 1)[0]}.{build}"
+    current = tv.get("installed")
+    if current and _version_tuple(current) >= _version_tuple(base):
+        parts = list(_version_tuple(current)) or [0, 0, 0]
+        while len(parts) < 3:
+            parts.append(0)
+        parts[-1] += 1
+        return ".".join(str(p) for p in parts)
+    return base
 
 
 # ---------------------------------------------------------------- install the home screen
@@ -395,9 +429,10 @@ def build_package(tv: dict, layout: dict, version: str, out_dir: Path) -> Path:
     xml, n1 = re.subn(r'(<widget\b[^>]*\bid=")[^"]*(")', rf"\g<1>http://castorworkshop.com/{brand.SLUG}\g<2>", xml, count=1)
     xml, n2 = re.subn(r'(<widget\b[^>]*\bversion=")[^"]*(")', rf"\g<1>{version}\g<2>", xml, count=1)
     xml, n3 = re.subn(r"<name>[^<]*</name>", f"<name>{brand.NAME}</name>", xml, count=1)
-    xml, n4 = re.subn(r'(<tizen:application\b[^>]*\bid=")[^"]*(")', rf"\g<1>{brand.TV_APP_ID}\g<2>", xml, count=1)
-    xml, n5 = re.subn(r'(<tizen:application\b[^>]*\bpackage=")[^"]*(")', rf"\g<1>{brand.TV_PACKAGE_ID}\g<2>", xml, count=1)
-    xml, n6 = re.subn(r'(<tizen:service\b[^>]*\bid=")[^"]*(")', rf"\g<1>{brand.TV_PACKAGE_ID}.Watcher\g<2>", xml, count=1)
+    app_id, package = _launcher_app_id(tv), _launcher_package_id(tv)
+    xml, n4 = re.subn(r'(<tizen:application\b[^>]*\bid=")[^"]*(")', rf"\g<1>{app_id}\g<2>", xml, count=1)
+    xml, n5 = re.subn(r'(<tizen:application\b[^>]*\bpackage=")[^"]*(")', rf"\g<1>{package}\g<2>", xml, count=1)
+    xml, n6 = re.subn(r'(<tizen:service\b[^>]*\bid=")[^"]*(")', rf"\g<1>{package}.Watcher\g<2>", xml, count=1)
     if not all((n1, n2, n3, n4, n5, n6)):
         raise Problem("unexpected", detail="The home screen's config.xml is not in the expected shape.")
     xml_path.write_text(xml)
@@ -406,9 +441,9 @@ def build_package(tv: dict, layout: dict, version: str, out_dir: Path) -> Path:
     return work
 
 
-def _install_reply_problem(reply: str, was_installed: bool) -> Problem | None:
+def _install_reply_problem(reply: str, was_installed: bool, app_id: str = brand.TV_APP_ID) -> Problem | None:
     lines = [ln for ln in reply.splitlines()
-             if not re.fullmatch(rf"\s*install\s+{re.escape(brand.TV_APP_ID)}\s*", ln)
+             if not re.fullmatch(rf"\s*install\s+{re.escape(app_id)}\s*", ln)
              and not re.fullmatch(r"\s*package_path\s+\S+\s*", ln)]
     text = re.sub(r"app_id\[[A-Za-z0-9_.-]+\]", "", "\n".join(lines))
     if not re.search(r"\b(?:fail(?:ed|ure)?|error|denied|cannot)\b|\bcan\s+not\b", text, re.I):
@@ -421,6 +456,71 @@ def _install_reply_problem(reply: str, was_installed: bool) -> Problem | None:
     return Problem("install_failed", detail=tail)
 
 
+def _sign(tv_id: str, folder: Path, out: Path) -> bytes:
+    try:
+        signer.sign_wgt(str(folder), str(out), str(store.cert_dir(tv_id)))
+    except (OSError, ValueError) as e:
+        raise Problem("unexpected", detail=f"The saved certificate for this TV could not be read ({e}). "
+                      "Remove this TV from the app and set it up again.") from e
+    return out.read_bytes()
+
+
+def _send(s: Sdb, tv_id: str, app_id: str, package: bytes, version: str, say=lambda text: None) -> None:
+    """Install one signed app over an open connection, and check that the TV has it."""
+    was_installed = _installed_version(s.applist(), app_id) is not None
+    tool_path = s.capability().get("sdk_toolpath", "/home/owner/share/tmp/sdk_tools").rstrip("/")
+    if not re.fullmatch(r"(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+", tool_path):
+        raise Problem("unexpected", detail="The TV reported a folder name the app does not trust.")
+    say("Sending it to the TV")
+    s.push((store.cert_dir(tv_id) / "device-profile.xml").read_bytes(), f"{tool_path}/device-profile.xml")
+    reply = s.install(app_id, package, tool_path)
+    log.info("install reply: %s", reply.strip()[-600:])
+    say("Checking the TV installed it")
+    problem = _install_reply_problem(reply, was_installed, app_id)
+    if problem:
+        raise problem
+    now = _installed_version(s.applist(), app_id)
+    confirmed = re.search(rf"app_id\[{re.escape(app_id)}\]\s+install completed\b", reply, re.I)
+    if now is None or (now not in (version, "installed") and not confirmed):
+        raise Problem("install_unconfirmed")
+
+
+def _install_sites(tv_id: str, wanted: list[dict], build: int, tmp: Path, say=lambda text: None) -> None:
+    """Put the chosen websites on the TV as apps. One that is already there as chosen is left alone."""
+    if not wanted:
+        return
+    with _session(tv_id) as s:
+        present = {a["appid"] for a in catalog.parse_applist(s.applist())}
+    for site in wanted:
+        app_id, mark = sites.app_id(site["url"]), f"{sites.TEMPLATE}:{site['name']}"
+        icon = sites.refresh_icon(site["url"])
+        if app_id in present and _tv(tv_id).get("sites", {}).get(app_id) == mark:
+            continue
+        say(f"Adding {site['name']}")
+        version = f"1.0.{build}"
+        package = _sign(tv_id, sites.build(site, version, icon, tmp), tmp / f"{sites.package_id(site['url'])}.wgt")
+        try:
+            with _session(tv_id) as s:
+                _send(s, tv_id, app_id, package, version)
+        except Problem as p:
+            if p.code in ("install_unconfirmed", "install_cert_mismatch"):   # their advice is about the home screen
+                raise Problem("install_failed", detail=f"{site['name']}: {p.code}") from p
+            raise
+        store.save_tv(tv_id, sites={**_tv(tv_id).get("sites", {}), app_id: mark})
+
+
+def _remove_sites(tv_id: str, keep: set[str] = frozenset()) -> None:
+    """Take our website apps off the TV, except those in `keep`. Best effort: a leftover harms nothing."""
+    ours = [a for a in _tv(tv_id).get("sites", {}) if a not in keep]
+    if not ours:
+        return
+    with _session(tv_id) as s:
+        for app_id in ours:
+            log.info("remove %s: %s", app_id, " ".join(s.uninstall(app_id).split())[-200:])
+        left = {a["appid"] for a in catalog.parse_applist(s.applist())}
+    store.save_tv(tv_id, sites={k: v for k, v in _tv(tv_id)["sites"].items() if k in keep or k in left})
+
+
 def install(tv_id: str, layout: dict, say=lambda text: None) -> dict:
     """Build, sign, send and verify the home screen. Safe to repeat."""
     tv = _tv(tv_id)
@@ -428,38 +528,23 @@ def install(tv_id: str, layout: dict, say=lambda text: None) -> dict:
         raise Problem("no_certs")
     layout = layouts.clean(layout, tv)
     build = int(tv.get("build", 0)) + 1
-    version = f"{brand.VERSION.rsplit('.', 1)[0]}.{build}"
+    version = _next_version(tv, build)
     with tempfile.TemporaryDirectory(prefix="tvkit-") as tmp:
         tmp_path = Path(tmp)
+        _install_sites(tv_id, layout["sites"], build, tmp_path, say)     # first, so no tile is ever left without its app
         say("Preparing your home screen")
         folder = build_package(tv, layout, version, tmp_path)
         say("Signing it for this TV")
-        signed = tmp_path / "signed.wgt"
-        try:
-            signer.sign_wgt(str(folder), str(signed), str(store.cert_dir(tv_id)))
-        except (OSError, ValueError) as e:
-            raise Problem("unexpected", detail=f"The saved certificate for this TV could not be read ({e}). "
-                          "Remove this TV from the app and set it up again.") from e
+        package = _sign(tv_id, folder, tmp_path / "signed.wgt")
         say("Connecting to the TV")
         with _session(tv_id) as s:
-            was_installed = _installed_version(s.applist()) is not None
-            tool_path = s.capability().get("sdk_toolpath", "/home/owner/share/tmp/sdk_tools").rstrip("/")
-            if not re.fullmatch(r"(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+", tool_path):
-                raise Problem("unexpected", detail="The TV reported a folder name the app does not trust.")
-            say("Sending it to the TV")
-            s.push((store.cert_dir(tv_id) / "device-profile.xml").read_bytes(), f"{tool_path}/device-profile.xml")
-            reply = s.install(brand.TV_APP_ID, signed.read_bytes(), tool_path)
-            log.info("install reply: %s", reply.strip()[-600:])
-            say("Checking the TV installed it")
-            problem = _install_reply_problem(reply, was_installed)
-            if problem:
-                raise problem
-            now = _installed_version(s.applist())
-        confirmed = re.search(rf"app_id\[{re.escape(brand.TV_APP_ID)}\]\s+install completed\b", reply, re.I)
-        if now is None or (now not in (version, "installed") and not confirmed):
-            raise Problem("install_unconfirmed")
-    record = store.save_tv(tv_id, installed=version, build=build, layout=layout, launcher=brand.VERSION)
-    return record
+            _send(s, tv_id, _launcher_app_id(tv), package, version, say)
+    store.save_tv(tv_id, installed=version, build=build, layout=layout, launcher=brand.VERSION)
+    try:
+        _remove_sites(tv_id, keep={sites.app_id(s["url"]) for s in layout["sites"]})
+    except Problem as p:
+        log.info("old website apps not removed: %s", p)
+    return _tv(tv_id)
 
 
 def mark_installed(tv_id: str) -> dict:
@@ -470,7 +555,7 @@ def mark_installed(tv_id: str) -> dict:
 
 def open_on_tv(tv_id: str) -> None:
     with _session(tv_id) as s:
-        s.launch(brand.TV_APP_ID)
+        s.launch(_launcher_app_id(_tv(tv_id)))
 
 
 def remove_old_copy(tv_id: str) -> None:
@@ -479,7 +564,7 @@ def remove_old_copy(tv_id: str) -> None:
     if state and state["ours"]:
         raise Problem("home_still_assigned")
     with _session(tv_id) as s:
-        s.uninstall(brand.TV_APP_ID)
+        s.uninstall(_launcher_app_id(_tv(tv_id)))
     store.save_tv(tv_id, installed=None)
 
 
@@ -504,8 +589,7 @@ def _run_helper(tv_id: str, args: list[str]) -> dict:
         if "dotnet is missing" in cause or "Native Home is unavailable" in cause:
             raise Problem("home_unsupported", model=tv["model"]) from p
         if "SDK query transport failed" in cause or "completion or staging cleanup" in cause:
-            raise Problem("home_helper_failed", detail="the TV did not run the helper, or macOS blocked its reply. "
-                          "If macOS asked to allow incoming connections, choose Allow") from p
+            raise Problem("home_remap_blocked") from p
         raise
     out = result["stdout"]
     states = {m.group(1): {"main": m.group(2), "home": m.group(3),
@@ -526,13 +610,30 @@ def home_status(tv_id: str, quiet: bool = False) -> dict | None:
     try:
         now = _run_helper(tv_id, ["status"])
     except Problem as p:
-        if quiet and p.code in ("home_unsupported", "home_helper_failed"):
+        if quiet and p.code in ("home_unsupported", "home_helper_failed", "home_remap_blocked"):
             return None
         raise
-    ours = brand.TV_PACKAGE_ID in (now["home"].split(".")[0], now["main"].split(".")[0])
+    ours_pkgs = {_launcher_package_id(_tv(tv_id)), brand.TV_PACKAGE_ID}
+    ours = bool(ours_pkgs & {now["home"].split(".")[0], now["main"].split(".")[0]})
     store.save_tv(tv_id, home="ours" if ours else "samsung")
     return {"home": now["home"], "main": now["main"], "ours": ours, "start_screen": now["autostart"],
             "backup": store.read_json(store.backup_path(tv_id), None)}
+
+
+def home_remap_check(tv_id: str) -> dict:
+    """Read-only re-test: can Streamline run the Home helper on this TV right now?
+
+    Uses the same developer transport the Home helper needs, but runs a trivial command
+    and changes nothing. {"works": True} means a Home remap would go through; False means
+    the TV currently blocks it (usually after a Samsung software update). Lets you re-test
+    later without committing to any change.
+    """
+    with _session(tv_id) as s:
+        try:
+            sdk.run_shell(s, "echo streamline-remap-check")
+            return {"works": True}
+        except SdbError:
+            return {"works": False}
 
 
 def _set_start_screen(tv_id: str, on: bool) -> bool:
@@ -556,18 +657,32 @@ def _looks_original(app_id: str) -> bool:
 
 
 def home_apply(tv_id: str, say=lambda text: None) -> dict:
-    """Point the Home button at our home screen, after saving what it opened before."""
+    """Point the Home button at Streamline's own app, after saving what it opened before."""
     tv = _tv(tv_id)
+    real_app = brand.TV_APP_ID
+    slot_app = _launcher_app_id(tv)
     say("Checking the home screen is installed")
     with _session(tv_id) as s:
-        if _installed_version(s.applist()) is None:
+        if _installed_version(s.applist(), real_app) is None:
             raise Problem("home_not_installed")
     say("Reading the current Home button setting")
     now = _run_helper(tv_id, ["status"])
-    if now["home"] == brand.TV_APP_ID and now["main"] == brand.TV_APP_ID:
+    if now["home"] == real_app and now["main"] == real_app:
         start = now["autostart"] == 1 or _set_start_screen(tv_id, True)
         store.save_tv(tv_id, home="ours", start_screen_done=bool(start))
         return {"changed": False, "start_screen": "on" if start else "manual"}
+    # This TV adopted another launcher's slot because the Home button could not be re-pointed
+    # when it was set up. If the helper works now, move Home onto Streamline's own app and drop
+    # the slot override, so this TV becomes a normal install.
+    if slot_app != real_app and now["home"] == slot_app and now["main"] == slot_app:
+        say("Changing the Home button")
+        after = _run_helper(tv_id, ["apply", real_app, slot_app, slot_app])
+        if after["home"] != real_app or after["main"] != real_app:
+            raise Problem("home_helper_failed", detail="the TV accepted the change but still reports the old setting")
+        start = after["autostart"] == 1 or _set_start_screen(tv_id, True)
+        store.save_tv(tv_id, home="ours", start_screen_done=bool(start),
+                      launcher_app_id=None, launcher_package_id=None)
+        return {"changed": True, "start_screen": "on" if start else "manual"}
     backup_file = store.backup_path(tv_id)
     backup = store.read_json(backup_file, None)
     if not backup:
@@ -582,8 +697,8 @@ def home_apply(tv_id: str, say=lambda text: None) -> dict:
         other = now["home"] if now["home"] != backup["home"] else now["main"]
         raise Problem("home_changed_elsewhere", current=other)
     say("Changing the Home button")
-    after = _run_helper(tv_id, ["apply", brand.TV_APP_ID, backup["home"], backup["main"]])
-    if after["home"] != brand.TV_APP_ID or after["main"] != brand.TV_APP_ID:
+    after = _run_helper(tv_id, ["apply", real_app, backup["home"], backup["main"]])
+    if after["home"] != real_app or after["main"] != real_app:
         raise Problem("home_helper_failed", detail="the TV accepted the change but still reports the old setting")
     say("Making the TV start on your home screen")
     start = after["autostart"] == 1 or _set_start_screen(tv_id, True)
@@ -617,11 +732,13 @@ def uninstall(tv_id: str, say=lambda text: None) -> None:
     if state and state["ours"]:
         raise Problem("home_still_assigned")
     say("Removing the home screen from the TV")
+    app_id = _launcher_app_id(_tv(tv_id))
     with _session(tv_id) as s:
-        if _installed_version(s.applist()) is not None:
-            reply = s.uninstall(brand.TV_APP_ID)
-            if _installed_version(s.applist()) is not None:
+        if _installed_version(s.applist(), app_id) is not None:
+            reply = s.uninstall(app_id)
+            if _installed_version(s.applist(), app_id) is not None:
                 raise Problem("install_failed", detail=" ".join(reply.split())[-200:] or "no reply")
+    _remove_sites(tv_id)
     store.save_tv(tv_id, installed=None, home="samsung")
 
 
@@ -666,10 +783,12 @@ def _on_home_screen(tv: dict) -> set[str]:
     return {a.get("appId") for a in (tv.get("layout") or {}).get("apps", [])}
 
 
-def _never_remove(app: dict) -> bool:
-    """Our own home screen, anything the TV or AeroTizen's list marks as needed, and every app
-    in Samsung's or Tizen's own namespace: those are parts of the TV, not things you downloaded."""
-    return (app["pkgid"] == brand.TV_PACKAGE_ID or app["appid"] in catalog.PROTECTED_PKGS
+def _never_remove(app: dict, launcher_pkg: str = brand.TV_PACKAGE_ID) -> bool:
+    """Our own home screen (including an adopted launcher slot), anything the TV or AeroTizen's
+    list marks as needed, and every app in Samsung's or Tizen's own namespace: those are parts
+    of the TV, not things you downloaded."""
+    return (app["pkgid"] in (launcher_pkg, brand.TV_PACKAGE_ID) or sites.is_site_app(app["appid"])
+            or app["appid"] in catalog.PROTECTED_PKGS
             or app["appid"].startswith(("org.tizen.", "com.samsung.")) or catalog.classify(app) == "protected")
 
 
@@ -684,8 +803,9 @@ def removable_apps(tv_id: str) -> list[dict]:
         parsed = catalog.parse_applist(s.applist())
     shown, seen = [], set()
     on_home = _on_home_screen(tv)
+    launcher_pkg = _launcher_package_id(tv)
     for app in parsed:
-        if app["pkgid"] in seen or _never_remove(app):
+        if app["pkgid"] in seen or _never_remove(app, launcher_pkg):
             continue
         kind = catalog.classify(app)
         seen.add(app["pkgid"])
@@ -706,6 +826,7 @@ def remove_apps(tv_id: str, app_ids: list[str], say=lambda text: None) -> dict:
     """
     wanted = [a for a in dict.fromkeys(app_ids) if isinstance(a, str) and re.fullmatch(r"[A-Za-z0-9._-]{3,128}", a)]
     removed, refused = [], []
+    launcher_pkg = _launcher_package_id(_tv(tv_id))
     with _session(tv_id) as s:
         parsed = {a["appid"]: a for a in catalog.parse_applist(s.applist())}
         for app_id in wanted:
@@ -714,7 +835,7 @@ def remove_apps(tv_id: str, app_ids: list[str], say=lambda text: None) -> dict:
                 removed.append({"appId": app_id, "label": app_id})   # already gone
                 continue
             label = app["name"]
-            if _never_remove(app):
+            if _never_remove(app, launcher_pkg):
                 refused.append({"appId": app_id, "label": label, "why": "protected"})
                 continue
             say(f"Removing {label}")

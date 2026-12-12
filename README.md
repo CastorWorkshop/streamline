@@ -19,6 +19,7 @@ Not affiliated with Samsung.
 | Signs and installs the home screen | Using a free Samsung account, in your own browser. |
 | Points the Home button at it | Works on most 2022 to 2024 models. Saved first, checked after, undone if refused. |
 | Turns on "Start with Smart Hub Home" | So the TV opens on it. Guided by hand where the TV will not allow it. |
+| Websites as apps | Any address gets its own app and tile on the TV. Best with sites that work by remote. |
 | Quiet-settings checklist | Privacy, Samsung TV Plus, ad-blocking DNS. |
 | Removes unused apps | Where Samsung allows it, with remote steps where it does not. |
 | Frame art | Upload, crop, slideshow, plus a starter collection of public-domain paintings. |
@@ -54,6 +55,7 @@ See the comments in `packaging/build.sh` for signing and notarising.
 | `tvkit/brand.json` | The one place the name, addresses and IDs are set |
 | `tvkit/vendor/aerotizen/` | AeroTizen's TV connection, signer and certificate code (MIT) |
 | `launcher/` | The home screen that runs on the TV, including the watcher service |
+| `siteapp/` | The tiny TV app that opens a website, one copy per site (`tvkit/sites.py`) |
 | `helper-src/` | Source of the small .NET helper that changes the Home button on the TV |
 | `arttool/` | The Frame art page |
 | `collections/classics/` | The starter art collection |

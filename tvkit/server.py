@@ -13,7 +13,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
 
-from . import art, brand, jobs, layout as layouts, store
+from . import art, brand, jobs, layout as layouts, sites, store
 from .problems import Problem
 
 log = logging.getLogger("tvkit.server")
@@ -142,7 +142,12 @@ def create_app() -> Flask:
         record = store.tv(target)
         found = tv.tv_apps(target)
         chosen = record.get("layout") or layouts.default_layout(found, record)
-        return jsonify(ok=True, apps=found, layout=layouts.clean(chosen, record), max_apps=layouts.MAX_APPS)
+        return jsonify(ok=True, apps=found, layout=layouts.clean(chosen, record), max_apps=layouts.MAX_APPS, max_sites=sites.MAX_SITES)
+
+    @app.post("/api/site")
+    def site():
+        """Look at a website someone wants as a tile: its name and icon. Only that site is contacted."""
+        return jsonify(ok=True, site=sites.look(body().get("url")))
 
     @app.post("/api/preview-config")
     def preview_config():
@@ -178,6 +183,11 @@ def create_app() -> Flask:
         target = tv_id()
         job = jobs.start("home-apply", lambda say, cancelled: tv.home_apply(target, say))
         return jsonify(ok=True, job=job.to_dict())
+
+    @app.post("/api/home/recheck")
+    def home_recheck():
+        """Read-only re-test of whether a Home-button change would work on this TV now."""
+        return jsonify(ok=True, result=tv.home_remap_check(tv_id()))
 
     @app.post("/api/home/restore")
     def home_restore():

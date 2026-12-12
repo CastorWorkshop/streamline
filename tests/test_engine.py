@@ -3,7 +3,7 @@ import zipfile
 
 import pytest
 
-from tvkit import brand, engine, store
+from tvkit import brand, engine, layout as layouts, store
 from tvkit.problems import Problem
 
 TV_ID = "FAKEDUID00000001"
@@ -127,6 +127,69 @@ def test_missing_runtime_means_unsupported(tv, monkeypatch):
         engine.home_status(TV_ID)
     assert e.value.code == "home_unsupported"
     assert engine.home_status(TV_ID, quiet=True) is None
+
+
+def test_transport_failure_reports_remap_blocked_not_the_firewall(tv, monkeypatch):
+    """A dead developer transport is the TV blocking the helper, not the Mac firewall."""
+    class Dropping:
+        def __enter__(self): return self
+        def __exit__(self, et, e, tb):
+            if e is not None and isinstance(e, engine.SdbError):
+                raise Problem("connection_lost", detail=str(e)) from e      # as the real Session does
+            return False
+        def applist(self): return ""
+    monkeypatch.setattr(engine, "_session", lambda tv_id: Dropping())
+    monkeypatch.setattr(engine, "_helper_files", lambda: {})
+
+    def boom(*a):
+        raise engine.SdbError("SDK query transport failed; temporary-file cleanup is unconfirmed.")
+    monkeypatch.setattr(engine.sdk, "run", boom)
+    with pytest.raises(Problem) as e:
+        engine.home_status(TV_ID)
+    assert e.value.code == "home_remap_blocked"
+    assert engine.home_status(TV_ID, quiet=True) is None        # quiet callers just see "cannot read"
+
+
+def test_remap_recheck_is_read_only(tv, monkeypatch):
+    use_session(monkeypatch, FakeSession({}))
+    monkeypatch.setattr(engine.sdk, "run_shell", lambda s, script: {"stdout": "ok", "exit_code": 0})
+    assert engine.home_remap_check(TV_ID) == {"works": True}
+
+    def boom(*a):
+        raise engine.SdbError("SDK query transport failed")
+    monkeypatch.setattr(engine.sdk, "run_shell", boom)
+    assert engine.home_remap_check(TV_ID) == {"works": False}
+
+
+def test_next_version_climbs_above_whatever_is_on_the_tv(tv):
+    assert engine._next_version(store.tv(TV_ID), 2) == "0.1.2"          # fresh TV uses the normal scheme
+    store.save_tv(TV_ID, installed="1.0.0")                            # an adopted slot may start high
+    assert engine._version_tuple(engine._next_version(store.tv(TV_ID), 2)) > (1, 0, 0)
+
+
+def test_adopted_slot_builds_and_installs_under_the_slot_id(tv, monkeypatch, tmp_path):
+    store.save_tv(TV_ID, launcher_app_id="FrHome0001.Home", launcher_package_id="FrHome0001")
+    rec = store.tv(TV_ID)
+    folder = engine.build_package(rec, layouts.clean({}, rec), "1.0.1", tmp_path)
+    cfg = (folder / "config.xml").read_text()
+    assert 'id="FrHome0001.Home"' in cfg and 'package="FrHome0001"' in cfg
+    assert 'id="FrHome0001.Watcher"' in cfg and 'version="1.0.1"' in cfg
+    assert f'<name>{brand.NAME}</name>' in cfg                          # still shows Streamline
+
+
+def test_retry_remap_moves_home_off_the_adopted_slot(tv, monkeypatch):
+    """When the helper works again, a retry points Home at Streamline's own app and clears the slot."""
+    store.save_tv(TV_ID, launcher_app_id="FrHome0001.Home", launcher_package_id="FrHome0001")
+    store.write_json(store.backup_path(TV_ID), {"home": SAMSUNG, "main": SAMSUNG, "autostart": 1})
+    state = {"home": "FrHome0001.Home", "main": "FrHome0001.Home", "auto": 1}
+    use_session(monkeypatch, FakeSession({brand.TV_APP_ID: brand.NAME, "FrHome0001.Home": brand.NAME}))
+    calls = helper(monkeypatch, state)
+    result = engine.home_apply(TV_ID)
+    assert result["changed"] is True
+    assert state["home"] == brand.TV_APP_ID and state["main"] == brand.TV_APP_ID
+    assert ["apply", brand.TV_APP_ID, "FrHome0001.Home", "FrHome0001.Home"] in calls
+    rec = store.tv(TV_ID)
+    assert rec["home"] == "ours" and rec.get("launcher_app_id") is None and rec.get("launcher_package_id") is None
 
 
 def test_uninstall_refuses_while_home_button_points_at_us(tv, monkeypatch):

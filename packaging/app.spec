@@ -14,7 +14,7 @@ def tree(src, dest):
 datas = ([(str(root / "tvkit" / "brand.json"), "tvkit")]
          + tree("tvkit/ui", "tvkit/ui") + tree("tvkit/helper", "tvkit/helper")
          + tree("tvkit/vendor/aerotizen/ca", "tvkit/vendor/aerotizen/ca")
-         + tree("launcher", "tvkit/launcher") + tree("collections", "tvkit/collections")
+         + tree("launcher", "tvkit/launcher") + tree("siteapp", "tvkit/siteapp") + tree("collections", "tvkit/collections")
          + [(str(root / "tvkit/vendor/aerotizen/LICENSE"), "tvkit/vendor/aerotizen")]
          + tree("arttool/templates", "arttool/templates") + tree("arttool/static", "arttool/static")
          + [(str(root / name), ".") for name in ("LICENSE", "NOTICE.md")])

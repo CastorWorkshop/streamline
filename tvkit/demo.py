@@ -153,6 +153,10 @@ def home_status(tv_id, quiet=False):
             "backup": None}
 
 
+def home_remap_check(tv_id):
+    return {"works": KIND != "old"}
+
+
 def home_apply(tv_id, say=lambda text: None):
     if not store.tv(tv_id).get("installed"):
         raise Problem("home_not_installed")

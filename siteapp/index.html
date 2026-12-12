@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<title>Opening</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; background: #0b0a09; color: #f3eee5; font: 34px/1.5 "SamsungOne", Arial, sans-serif; }
+  #msg { position: absolute; top: 430px; left: 0; right: 0; text-align: center; visibility: hidden; }
+  small { font-size: 26px; opacity: .6; }
+</style>
+</head>
+<body>
+<div id="msg">Can't reach <span id="host"></span><br><small>Check the TV's internet connection. Press OK to try again, or Back to leave.</small></div>
+<script src="site.js"></script>
+<script>
+/* Opens the website. This page stays underneath it in the history, so a site that has nothing
+ * left to go back to lands here, and here means "leave the app". */
+(function () {
+  var url = window.SITE_URL, OPENED = "site.opened";
+  function leave() {
+    try { tizen.application.getCurrentApplication().exit(); } catch (e) { window.close(); }
+  }
+  function open() {
+    document.getElementById("msg").style.visibility = "hidden";
+    var x = new XMLHttpRequest(), done = false;
+    var fail = function () { if (!done) { done = true; document.getElementById("msg").style.visibility = "visible"; } };
+    // Any answer at all means the site is there; the browser would otherwise show its own error page.
+    x.onload = function () { if (done) return; done = true; sessionStorage.setItem(OPENED, "1"); location.href = url; };
+    x.onerror = x.ontimeout = fail;
+    x.open("GET", url, true); x.timeout = 12000; x.send();
+  }
+  document.getElementById("host").textContent = url.replace(/^https?:\/\//, "").split("/")[0];
+  document.addEventListener("keydown", function (e) {
+    if (e.keyCode === 13) open();
+    if (e.keyCode === 10009 || e.keyCode === 27) leave();
+  });
+  // Kept in memory and shown again by Back: no reload happens, only this event.
+  window.addEventListener("pageshow", function (e) { if (e.persisted) leave(); });
+  if (sessionStorage.getItem(OPENED)) { sessionStorage.removeItem(OPENED); leave(); } else open();
+})();
+</script>
+</body>
+</html>

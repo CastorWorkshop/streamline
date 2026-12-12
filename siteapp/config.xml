@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A website as an app on the TV. tvkit/sites.py fills in the names in double braces.
+     Do not add tizen:allow-navigation: it makes the TV block index.html's own script. -->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://castorworkshop.com/site/{{PACKAGE}}" version="{{VERSION}}" viewmodes="maximized">
+  <name>{{NAME}}</name>
+  <icon src="icon.png"/>
+  <content src="index.html"/>
+  <tizen:application id="{{PACKAGE}}.Site" package="{{PACKAGE}}" required_version="2.4"/>
+  <tizen:profile name="tv-samsung"/>
+  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
+  <tizen:metadata key="http://tizen.org/metadata/app_ui_type/base_screen_resolution" value="extensive"/>
+  <access origin="*" subdomains="true"/>
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+</widget>

@@ -315,13 +315,14 @@
     add(h("h1", null, "Choose what goes on your home screen"), slot);
     slot.appendChild(busy("Asking the TV which apps it has"));
     function load() {
-      api("apps", withTv()).then(function (d) { slot.textContent = ""; editor(slot, d.apps, d.layout, d.max_apps); }, fail(slot, load));
+      api("apps", withTv()).then(function (d) { slot.textContent = ""; editor(slot, d.apps, d.layout, d.max_apps, d.max_sites); }, fail(slot, load));
     }
     load();
 
-    function editor(root, apps, layout, max) {
+    function editor(root, apps, layout, max, maxSites) {
       var chosen = h("ul", { class: "tiles" }), others = h("div", { class: "chips" }), frame = h("iframe", { title: "Preview of your home screen", tabindex: "-1" });
       var count = h("span", { class: "muted small" });
+      var webList = h("ul", { class: "tiles" }), webNote = h("p", { class: "small", role: "status" });
       var places = h("ul", { class: "places" }), placeNow = h("p", { class: "small" });
       function draw() {
         chosen.textContent = ""; others.textContent = "";
@@ -338,6 +339,11 @@
         });
         if (!others.childNodes.length) others.appendChild(h("span", { class: "muted small" }, "Every app on the TV is already on your home screen."));
         count.textContent = layout.apps.length + " of " + max;
+        webList.textContent = "";
+        layout.sites.forEach(function (s, i) {
+          webList.appendChild(h("li", null, h("span", { class: "name" }, s.name, h("span", { class: "muted small" }, "  " + s.url.replace(/^https?:\/\//, "").replace(/\/$/, ""))),
+            h("button", { class: "icon-btn", title: "Take off", "aria-label": "Take " + s.name + " off the home screen", onclick: function () { layout.sites.splice(i, 1); changed(); } }, "✕")));
+        });
         placeNow.textContent = layout.weather ? "Showing weather for " + layout.weather.place + "." : "No weather on the home screen yet. Type your city below to add it.";
       }
       function move(i, by) { var a = layout.apps.splice(i, 1)[0]; layout.apps.splice(i + by, 0, a); changed(); }
@@ -353,6 +359,22 @@
         var box = h("input", { type: "checkbox" }); box.checked = get();
         box.addEventListener("change", function () { set(box.checked); changed(); });
         return h("label", { class: "check" }, box, h("span", null, h("b", null, label), hint ? h("br") : null, hint ? h("span", { class: "muted small" }, hint) : null));
+      }
+      var web = h("input", { type: "text", placeholder: "example.com", "aria-label": "Website address", autocapitalize: "off", spellcheck: "false" });
+      var webBtn = btn("Add", addSite, "second");
+      web.addEventListener("keydown", function (e) { if (e.key === "Enter") addSite(); });
+      function addSite() {
+        if (!web.value.trim() || webBtn.disabled) return;
+        if (layout.sites.length >= maxSites) { webNote.textContent = "That is the most there is room for. Take one off first."; return; }
+        webBtn.disabled = true; webNote.textContent = "Looking at that website…";
+        api("site", { url: web.value }).then(function (d) {
+          webBtn.disabled = false;
+          if (!d.site) { webNote.textContent = "That does not look like a website address. It should look like example.com."; return; }
+          if (layout.sites.some(function (s) { return s.url === d.site.url; })) { webNote.textContent = "That one is already on your home screen."; return; }
+          layout.sites.push({ url: d.site.url, name: d.site.name }); web.value = "";
+          webNote.textContent = d.site.reached ? "" : "Added, but this Mac could not open it just now. Check the address is right.";
+          changed();
+        }, function () { webBtn.disabled = false; webNote.textContent = "Could not look at that website. Try again."; });
       }
       var city = h("input", { type: "text", placeholder: "City name", "aria-label": "City for the weather" }), cityTimer;
       city.addEventListener("input", function () {
@@ -375,6 +397,10 @@
           h("div", { class: "card" }, h("div", { class: "row spread" }, h("h3", null, "Your apps, in order"), count), chosen,
             h("p", { class: "small muted" }, "Add from what is installed on the TV:"), others,
             h("p", { class: "small muted", style: "margin-top:12px" }, "Missing an app? Install it from the Apps screen on the TV first, then come back to this step.")),
+          h("div", { class: "card" }, h("h3", null, "Websites"), webList,
+            h("div", { class: "row" }, web, webBtn), webNote,
+            h("p", { class: "small muted" }, "Puts a website on the TV as its own app, with a tile after your apps. It works best with sites made for a TV remote: " +
+              "many ordinary sites expect a mouse. Anything you sign in to stays signed in on that TV.")),
           h("div", { class: "card" }, h("h3", null, "Extras"),
             toggle("Continue watching", "A row with the shows and movies you were last watching, from apps that share them with the TV. Picking one goes straight to it. YouTube is left out.",
               function () { return layout.continueWatching; }, function (v) { layout.continueWatching = v; }),

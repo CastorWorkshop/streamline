@@ -228,6 +228,16 @@ CATALOG: dict[str, dict] = {
         "body": "The TV replied: {detail}. Nothing was left half-changed.",
         "steps": [RESTART_HELP, "Press Try again.", "If it fails again, your TV model may not support this. {name} still works from Apps."],
     },
+    "home_remap_blocked": {
+        "title": "This TV will not let {name} change the Home button right now",
+        "body": "{name} reached the TV, but the TV did not run the small helper that moves the Home button. This is almost always a Samsung software update that has closed the developer feature {name} relies on — not a problem with your Mac or your network. Nothing was changed.",
+        "steps": [
+            "Your home screen still works: open {name} from Apps, or keep using it wherever the Home button points now.",
+            "Turn off automatic software updates on the TV (Settings, Support, Software Update) so the feature is not closed further.",
+            "If you just installed {name} and macOS asked to allow incoming connections, choose Allow, then re-test.",
+            "You can re-test this later. If a future change reopens it, {name} can set the Home button then.",
+        ],
+    },
     "home_still_assigned": {
         "title": "Put the Home button back first",
         "body": "The Home button still opens {name}. If the app were removed now, the Home button would open nothing.",
