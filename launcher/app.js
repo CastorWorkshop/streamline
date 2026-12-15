@@ -111,7 +111,7 @@
   }
 
   // The layout's rows, with two things filled in from the TV itself:
-  //  - a tile of type "inputs" becomes one tile per HDMI device that is on, or was seen recently
+  //  - a tile of type "inputs" becomes one tile per HDMI port the TV has
   //  - a "Continue watching" row appears under the app rows when apps report something to resume
   var PER_ROW = 5, VISIBLE_ROWS = 3, ROW_HEIGHT = 234;
   var rowEls = [], scrollTop = 0;
@@ -231,10 +231,10 @@
     });
   }
 
-  // ---------- HDMI inputs: only ports with a device ----------
-  // The TV says which HDMI ports have a device and what it is called, but many devices look
-  // unplugged to it while they are off. So a device that was seen keeps its tile, until another
-  // device takes its port, it turns up on another port, or it has not been seen for a month.
+  // ---------- HDMI inputs: every port the TV has ----------
+  // A port is always shown, whether or not anything is on. The TV only names a device while it
+  // can see it, and many look unplugged while off, so a port keeps its device's name until
+  // another device takes the port, the device turns up on another port, or a month goes by.
   // The last answer is remembered so the first paint is right; a redraw happens only on a change.
   var SRC_KEY = "fh.src.v1", SRC_KEEP_MS = 30 * 86400000;
   var knownSources = [];
@@ -258,14 +258,20 @@
     readSources(function (list) {
       if (!list.length) return;   // the TV did not answer: keep what we know
       var now = Date.now();
-      var on = list.filter(function (s) { return s.fhConnected; }).map(function (s) {
-        var name = String(s.editName || s.name || "");
-        return { number: Number(s.number), name: /^hdmi\s*\d*$/i.test(name) ? "" : name, seen: now };
+      var ports = {}, named = {};
+      list.forEach(function (s) {
+        var n = Number(s.number), name = String(s.editName || s.name || "");
+        if (!(n > 0) || (ports[n] && ports[n].on)) return;
+        if (/^hdmi\s*\d*$/i.test(name)) name = "";
+        ports[n] = { number: n, name: name, seen: now, on: s.fhConnected };
+        if (name) named[name] = true;
       });
-      var off = knownSources.map(function (k) { return { number: k.number, name: k.name, seen: k.seen || now }; }).filter(function (k) {
-        return now - k.seen < SRC_KEEP_MS && !on.some(function (s) { return s.number === k.number || (s.name && s.name === k.name); });
+      knownSources.forEach(function (k) {
+        var p = ports[k.number], seen = k.seen || now;
+        if (p && !p.on && !p.name && k.name && !named[k.name] && now - seen < SRC_KEEP_MS) { p.name = k.name; p.seen = seen; }
       });
-      var next = on.concat(off).sort(function (a, b) { return a.number - b.number; });
+      var next = Object.keys(ports).map(function (n) { return { number: ports[n].number, name: ports[n].name, seen: ports[n].seen }; })
+        .sort(function (a, b) { return a.number - b.number; });
       var look = function (l) { return JSON.stringify(l.map(function (s) { return [s.number, s.name]; })); };
       var same = look(next) === look(knownSources);
       knownSources = next;

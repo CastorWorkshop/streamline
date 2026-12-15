@@ -2,8 +2,8 @@
 
 A calm home screen for Samsung TVs, and the Mac app that installs it.
 
-Streamline replaces Samsung's busy home screen with one that shows your apps, the HDMI
-devices you actually have, what you were last watching, and nothing else. On
+Streamline replaces Samsung's busy home screen with one that shows your apps, your HDMI
+inputs, what you were last watching, and nothing else. On
 The Frame it also runs a small page (http://tv.local) for putting your own art on the TV.
 
 **Most people should just download the app:** https://streamline.castorworkshop.com

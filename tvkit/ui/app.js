@@ -410,7 +410,7 @@
             }),
             tv.frame ? toggle("Art Mode tile, and return to art when idle", "After 5 minutes on the home screen with nothing pressed, the TV goes back to your art.",
               function () { return layout.art; }, function (v) { layout.art = v; layout.artAfterMin = v ? 5 : 0; }) : null,
-            h("p", { class: "small muted" }, "HDMI devices appear by themselves the first time the TV sees them on, and stay while they are off. One that has not been seen for a month disappears.")),
+            h("p", { class: "small muted" }, "Every HDMI port gets a tile, named after the device in it once the TV has seen it on.")),
           h("div", { class: "card" }, h("h3", null, "Weather"), placeNow,
             h("div", { class: "row" }, city, link("Remove weather", function () { layout.weather = null; changed(); })), places,
             h("p", { class: "small muted" }, "Only the city you type is looked up. The TV then asks Open-Meteo for the forecast directly.")),
@@ -421,7 +421,7 @@
               function () { return layout.watcher; }, function (v) { layout.watcher = v; })) : null,
           saveSlot),
         h("div", { class: "preview-box" }, h("div", { class: "preview" }, frame),
-          h("p", { class: "small muted" }, "A preview. Backgrounds change daily. Continue watching and your real HDMI devices appear on the TV itself."))));
+          h("p", { class: "small muted" }, "A preview. Backgrounds change daily. Continue watching and your real HDMI ports appear on the TV itself."))));
       saveSlot.appendChild(h("div", { class: "actions" },
         btn(tv.installed ? "Send to the TV" : "Install on the TV", function () {
           if (!layout.apps.length) return toast("Add at least one app first.");

@@ -204,7 +204,7 @@ def build_config(layout: dict, tv: dict, version: str) -> dict:
         rows.append({"id": f"apps{start // PER_ROW + 1}", "tiles": tiles[start:start + PER_ROW]})
     if rows:
         rows[0]["label"] = "Apps"
-    # One tile per HDMI device, on or recently seen. The TV app fills these in itself, puts a
+    # One tile per HDMI port. The TV app fills these in itself, puts a
     # "Continue watching" section above them when there is something to resume, and leaves
     # out any section that turns out to be empty.
     rows.append({"id": "inputs", "label": "Inputs", "tiles": [{"id": "inputs", "type": "inputs"}]})

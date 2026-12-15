@@ -102,17 +102,17 @@ def landing():
                 "/", f"""
 <main>
 <h1>Your Samsung TV, without the clutter.</h1>
-<p class="lede">{N} replaces the busy home screen with one that shows your apps, the devices you have plugged in, and what you were last watching. No ads, no rows of suggestions. A free Mac app sets it up for you.</p>
+<p class="lede">{N} replaces the busy home screen with one that shows your apps, your HDMI inputs, and what you were last watching. No ads, no rows of suggestions. A free Mac app sets it up for you.</p>
 <p class="cta"><a class="btn" id="download" href="{DOWNLOAD}">Download for Mac</a></p>
 <p class="small">Free. macOS 12 or later. Works with Samsung smart TVs from 2019 on. <a href="#fit">Will it work on mine?</a></p>
-<img class="shot" src="/images/home-screen.jpg" width="1920" height="1080" alt="The {N} home screen on a TV: a clock, a row of app tiles, HDMI devices and scenes, over a photograph from the Webb telescope.">
+<img class="shot" src="/images/home-screen.jpg" width="1920" height="1080" alt="The {N} home screen on a TV: a clock, a row of app tiles, HDMI inputs and scenes, over a photograph from the Webb telescope.">
 
 <h2>What you get</h2>
 <div class="grid">
   <div class="card"><h3>Only your apps</h3><p>You choose the tiles and their order. Nothing else appears.</p></div>
   <div class="card"><h3>The Home button opens it</h3><p>On most 2022 to 2024 TVs, the remote's Home button and switching the TV on both go straight to it.</p></div>
   <div class="card"><h3>Continue watching</h3><p>Pick up where you left off, in apps that share it. One press goes straight to the episode.</p></div>
-  <div class="card"><h3>Inputs that exist</h3><p>HDMI tiles appear for the devices you have, even while they are off. Empty ports stay hidden.</p></div>
+  <div class="card"><h3>Every input</h3><p>Each HDMI port has a tile, named after the device in it, and it is there even while the device is off.</p></div>
   <div class="card"><h3>Scenes</h3><p>A fireplace, a rainy window or a snowy one. Each tile opens a long, calm video in the TV&rsquo;s own YouTube app.</p></div>
   <div class="card"><h3>Art for The Frame</h3><p>Put your own pictures on a Frame from any phone at home, at <b>tv.local</b>. Comes with a starter set of classic paintings.</p></div>
 </div>

@@ -85,10 +85,10 @@ def create_app() -> Flask:
         from .engine import launcher_dir
         if name == "index.html":
             # Same page the TV runs, told it is a preview (so it opens nothing and reports nowhere),
-            # given two pretend HDMI devices, and handed the layout being edited.
+            # given four pretend HDMI ports, and handed the layout being edited.
             html = (launcher_dir() / "index.html").read_text()
             before = ('<script>window.FRAME_HOME_PREVIEW=true;try{localStorage.setItem("fh.src.v1",'
-                      '\'[{"number":1,"name":"Apple TV"},{"number":2,"name":"PlayStation 5"}]\')}catch(e){}</script>')
+                      '\'[{"number":1,"name":"Apple TV"},{"number":2,"name":"PlayStation 5"},{"number":3,"name":""},{"number":4,"name":""}]\')}catch(e){}</script>')
             after = ('<script>try{var c=sessionStorage.getItem("preview.config");'
                      'if(c)window.FRAME_HOME_DEFAULTS=JSON.parse(c)}catch(e){}</script>')
             tag = '<script src="tiles.js"></script>'
