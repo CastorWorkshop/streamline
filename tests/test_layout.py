@@ -1,4 +1,7 @@
+import time
+
 from tvkit import brand, layout as L
+from tvkit.engine import launcher_dir
 
 TV = {"frame": True, "model": "QN55LS03B"}
 APPS = [{"appid": "org.tizen.netflix-app", "name": "Netflix", "store_id": "11101200001"},
@@ -57,3 +60,23 @@ def test_scene_videos_take_pasted_links():
     assert clean["sceneVideos"] == {"rain": "abcdefghijk"}
     tiles = {t["id"]: t for r in L.build_config(clean, tv, "1")["rows"] for t in r["tiles"]}
     assert tiles["scene-rain"]["video"] == "abcdefghijk" and tiles["scene-snow"]["video"] == L.SCENE_VIDEOS["snow"]
+
+
+def test_crunchyroll_has_its_logo_and_name():
+    tile = L._app_tile({"appId": "OGLLvqej7u.CrunchyrollWebApp", "label": "Crunchyroll"})
+    assert tile["fallback"] == "logos/crunchyroll.svg" and tile["showLabel"] is True
+    for _, info in L.KNOWN:
+        assert (launcher_dir() / info["logo"]).is_file()
+
+
+def test_clock_rules_follow_this_computer(monkeypatch):
+    winter = 1797366660      # 2026-12-15 20:31 UTC
+    try:
+        monkeypatch.setenv("TZ", "America/New_York")
+        rules = L.utc_offsets(winter, years=1)
+        assert rules == [[winter, -300], [1805007600, -240], [1825567200, -300]]
+        monkeypatch.setenv("TZ", "Asia/Kolkata")
+        assert L.utc_offsets(winter) == [[winter, 330]]
+    finally:
+        monkeypatch.undo()
+        time.tzset()

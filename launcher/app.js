@@ -77,7 +77,7 @@
     if (t.logoWhite) el.classList.add("logo-white");
     var key = t.icon === "official" ? (t.fallback || t.id) : t.icon;
     var isLogo = /\.(svg|png|jpe?g|webp)$/i.test(key || "");
-    var showLabel = !isLogo && (!WORDMARKS[key] || SHOW_LABEL[key] || /^(https?:|data:)/.test(t.icon || ""));
+    var showLabel = t.showLabel || !isLogo && (!WORDMARKS[key] || SHOW_LABEL[key] || /^(https?:|data:)/.test(t.icon || ""));
     el.innerHTML = iconHtml(t) + (showLabel ? '<div class="label fh-label">' + esc(t.label || "") + "</div>" : "");
     return el;
   }
@@ -111,7 +111,7 @@
   }
 
   // The layout's rows, with two things filled in from the TV itself:
-  //  - a tile of type "inputs" becomes one tile per HDMI device that is actually plugged in
+  //  - a tile of type "inputs" becomes one tile per HDMI device that is on, or was seen recently
   //  - a "Continue watching" row appears under the app rows when apps report something to resume
   var PER_ROW = 5, VISIBLE_ROWS = 3, ROW_HEIGHT = 234;
   var rowEls = [], scrollTop = 0;
@@ -198,7 +198,8 @@
   }
   function bgIndex(n) {
     if (config.backgroundRotate === "daily") {   // one image per day, same all day
-      var off = typeof config.utcOffsetMin === "number" ? config.utcOffsetMin : -new Date().getTimezoneOffset();
+      var off = utcOffset();
+      if (off === null) off = -new Date().getTimezoneOffset();
       return Math.floor((Date.now() + off * 60000) / 86400000) % n;
     }
     var i = parseInt(localStorage.getItem(BG_IDX_KEY) || "0", 10) || 0;
@@ -230,10 +231,12 @@
     });
   }
 
-  // ---------- HDMI inputs: only what is plugged in ----------
-  // The TV says which HDMI ports have a device and what it is called. The last answer is
-  // remembered so the first paint is right; a fresh answer redraws only if something changed.
-  var SRC_KEY = "fh.src.v1";
+  // ---------- HDMI inputs: only ports with a device ----------
+  // The TV says which HDMI ports have a device and what it is called, but many devices look
+  // unplugged to it while they are off. So a device that was seen keeps its tile, until another
+  // device takes its port, it turns up on another port, or it has not been seen for a month.
+  // The last answer is remembered so the first paint is right; a redraw happens only on a change.
+  var SRC_KEY = "fh.src.v1", SRC_KEEP_MS = 30 * 86400000;
   var knownSources = [];
   try { knownSources = JSON.parse(localStorage.getItem(SRC_KEY) || "[]") || []; } catch (e) { knownSources = []; }
   function inputIcon(name) {
@@ -254,14 +257,20 @@
   function refreshSources() {
     readSources(function (list) {
       if (!list.length) return;   // the TV did not answer: keep what we know
-      var next = list.filter(function (s) { return s.fhConnected; }).map(function (s) {
+      var now = Date.now();
+      var on = list.filter(function (s) { return s.fhConnected; }).map(function (s) {
         var name = String(s.editName || s.name || "");
-        return { number: Number(s.number), name: /^hdmi\s*\d*$/i.test(name) ? "" : name };
-      }).sort(function (a, b) { return a.number - b.number; });
-      var text = JSON.stringify(next);
-      if (text === JSON.stringify(knownSources)) return;
+        return { number: Number(s.number), name: /^hdmi\s*\d*$/i.test(name) ? "" : name, seen: now };
+      });
+      var off = knownSources.map(function (k) { return { number: k.number, name: k.name, seen: k.seen || now }; }).filter(function (k) {
+        return now - k.seen < SRC_KEEP_MS && !on.some(function (s) { return s.number === k.number || (s.name && s.name === k.name); });
+      });
+      var next = on.concat(off).sort(function (a, b) { return a.number - b.number; });
+      var look = function (l) { return JSON.stringify(l.map(function (s) { return [s.number, s.name]; })); };
+      var same = look(next) === look(knownSources);
       knownSources = next;
-      try { localStorage.setItem(SRC_KEY, text); } catch (e) { /* ignore */ }
+      try { localStorage.setItem(SRC_KEY, JSON.stringify(next)); } catch (e) { /* ignore */ }
+      if (same) return;
       var it = current();
       render(it && it.tile.id);
     });
@@ -654,10 +663,19 @@
   }
 
   // ---------- clock ----------
+  // The TV's own time zone rules may be wrong or out of date, so the computer sends its own:
+  // config.utcOffsets is [[from (seconds), minutes ahead of UTC], ...], oldest first.
+  // Returns null when there are none: use the TV's time zone.
+  function utcOffset() {
+    var list = Array.isArray(config.utcOffsets) ? config.utcOffsets : [], now = Date.now() / 1000;
+    if (!list.length) return null;
+    var off = list[0][1];
+    list.forEach(function (o) { if (o[0] <= now) off = o[1]; });
+    return off;
+  }
   var clockTimer;
   function tick() {
-    // Use the Mac's UTC offset (config.utcOffsetMin) when known: the TV's own time zone may be wrong.
-    var off = typeof config.utcOffsetMin === "number" ? config.utcOffsetMin : null;
+    var off = utcOffset();
     var d = off === null ? new Date() : new Date(Date.now() + off * 60000);
     var get = function (n) { return off === null ? d["get" + n]() : d["getUTC" + n](); };
     var h = get("Hours"), m = get("Minutes");

@@ -34,6 +34,8 @@ KNOWN = [
     (r"^crave", {"key": "crave", "label": "Crave", "logo": "logos/crave.svg", "color": "#0a1220"}),
     (r"^cbc gem|^gem$", {"key": "cbcgem", "label": "CBC Gem", "logo": "logos/cbcgem-white.svg", "color": "#b5121b"}),
     (r"^nebula", {"key": "nebula", "label": "Nebula", "logo": "logos/nebula-white.svg", "color": "#1a2440"}),
+    # The mark alone, so the name goes under it.
+    (r"^crunchyroll", {"key": "crunchyroll", "label": "Crunchyroll", "logo": "logos/crunchyroll.svg", "color": "#1c1512", "named": True}),
 ]
 # Things nobody wants as a tile on their home screen.
 NOT_TILES = re.compile(r"e-?manual|user guide|security center|^browser$|samsung promotion|tips", re.I)
@@ -154,6 +156,8 @@ def _app_tile(app: dict) -> dict:
         tile["storeId"] = app["storeId"]   # lets the TV app ask for this app's "continue watching" list
     if known:
         tile.update(icon="official", fallback=known["logo"], color=known["color"])
+        if known.get("named"):
+            tile["showLabel"] = True
     else:
         digest = int(hashlib.sha1(app["appId"].encode()).hexdigest(), 16)
         tile.update(icon="play", color=PLAIN_COLORS[digest % len(PLAIN_COLORS)])
@@ -164,7 +168,32 @@ def _site_tile(site: dict) -> dict:
     tile = _app_tile({"appId": sites.app_id(site["url"]), "label": site["name"]})
     tile.update(sites.tile_look(site["url"]))
     tile.pop("fallback", None)
+    tile.pop("showLabel", None)
     return tile
+
+
+def utc_offsets(now: float | None = None, years: int = 15) -> list[list[int]]:
+    """This Mac's clock rules for the years ahead: [[from, minutes ahead of UTC], ...].
+
+    A TV's own time zone rules can be out of date (Alberta stopped changing its clocks in
+    2026, and TVs still do), while macOS keeps its rules current. Each clock change is
+    listed, so the TV's clock stays right without the Mac.
+    """
+    time.tzset()
+    def offset(t: int) -> int:
+        return time.localtime(t).tm_gmtoff // 60
+    start = int(time.time() if now is None else now)
+    day = 86400
+    out = [[start, offset(start)]]
+    for t in range(start, start + years * 365 * day, day):
+        if offset(t + day) == offset(t):
+            continue
+        low, high = t, t + day                   # the change is in (low, high]
+        while high - low > 1:
+            mid = (low + high) // 2
+            low, high = (mid, high) if offset(mid) == offset(t) else (low, mid)
+        out.append([high, offset(high)])
+    return out
 
 
 def build_config(layout: dict, tv: dict, version: str) -> dict:
@@ -175,7 +204,7 @@ def build_config(layout: dict, tv: dict, version: str) -> dict:
         rows.append({"id": f"apps{start // PER_ROW + 1}", "tiles": tiles[start:start + PER_ROW]})
     if rows:
         rows[0]["label"] = "Apps"
-    # One tile per HDMI device that is plugged in. The TV app fills these in itself, puts a
+    # One tile per HDMI device, on or recently seen. The TV app fills these in itself, puts a
     # "Continue watching" section above them when there is something to resume, and leaves
     # out any section that turns out to be empty.
     rows.append({"id": "inputs", "label": "Inputs", "tiles": [{"id": "inputs", "type": "inputs"}]})
@@ -193,6 +222,7 @@ def build_config(layout: dict, tv: dict, version: str) -> dict:
         "stamp": int(time.time()),
         "appVersion": version,
         "configUrl": "",
+        "utcOffsets": utc_offsets(),
         "backgrounds": BACKGROUNDS,
         "backgroundRotate": "daily",
         "backgroundDim": 0.3,

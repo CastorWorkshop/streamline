@@ -410,7 +410,7 @@
             }),
             tv.frame ? toggle("Art Mode tile, and return to art when idle", "After 5 minutes on the home screen with nothing pressed, the TV goes back to your art.",
               function () { return layout.art; }, function (v) { layout.art = v; layout.artAfterMin = v ? 5 : 0; }) : null,
-            h("p", { class: "small muted" }, "HDMI devices appear by themselves when they are plugged in, and disappear when they are not.")),
+            h("p", { class: "small muted" }, "HDMI devices appear by themselves the first time the TV sees them on, and stay while they are off. One that has not been seen for a month disappears.")),
           h("div", { class: "card" }, h("h3", null, "Weather"), placeNow,
             h("div", { class: "row" }, city, link("Remove weather", function () { layout.weather = null; changed(); })), places,
             h("p", { class: "small muted" }, "Only the city you type is looked up. The TV then asks Open-Meteo for the forecast directly.")),
